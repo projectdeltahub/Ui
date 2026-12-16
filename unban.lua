@@ -30,6 +30,105 @@
 --   | Watchdog: มีเป้าแต่ไม่เห็นกระสุนลด 1 วิ = ปล่อยคลิกขวากดใหม่ให้สดเอง | ตัวรันไม่มีชั้นอินพุตเอนจิน = ตกกลับยิงผ่าน Remote แบบ v37 เอง
 -- [v38] เปลี่ยน Fly Hack → Speed Boost (หน้า Player): ปุ่ม Speed Boost เปิด/ปิด + สไลเดอร์ Speed (studs/s)
 --   เปิด = เดินเร็วขึ้นทันทีตามค่าที่ตั้ง (เกมเขียนทับเมื่อไรก็เร่งกลับทุกเฟรม) ปิด/ยันท์ = จดความเร็วปกติไว้คืนให้เกมเอง
+-- [v39] Silent Aim ยิงบอทได้ + ปุ่มเช็คบอทเปิด/ปิดได้ + เส้นเล็งจากวง FoV ไปที่หัวเป้า:
+--   (1) เดิม Silent Aim หาเป้าจาก ClientHitboxes.folders เท่านั้น = ได้แค่ตัวผู้เล่น บอท/NPC ในแมพไม่มีทางโดนเล็ง
+--       ตอนนี้เพิ่มปุ่ม "Target Bots (เช็คบอท)" หน้า Combat (เปิดมาให้เลย) = เพิ่มบอท/NPC (โมเดลมี Humanoid แต่ไม่มีเจ้าของผู้เล่น)
+--       เข้าชุดเป้าเดียวกับคน ใช้เกณฑ์เดิมทุกอย่าง (FOV / วอเช็คกำแพง / Aim Part / ไม่เล็งทีมเดียวกัน / ยิงศพ)
+--       ปิดปุ่ม = เล็งแต่คนเล่นอย่างเดิม | สแกนหาบอทเป็นชุดทุก 0.5 วิ (ไม่เดินหาทุกเฟรม = ไม่แลค) ปิดฟังชั่นเล็งทุกอัน = ไม่สแกนเลย
+--   (2) เส้นเล็งใหม่: เปิด Silent Aim แล้วมีเป้า = ขึ้น "เส้นเดียว" จากขอบวง FoV ไปที่หัวเป้าที่ระบบจะยิง + วงเล็กทาบที่หัวเป้า
+--       (ขึ้นแค่ตัวที่จะยิงตัวเดียว ไม่ขึ้นทุกคน | เป้าหลุดจอ/หลุด FOV/ปิด Silent Aim = เส้นหายเอง)
+--   | ฟีเจอร์อื่นทุกอย่างคงเดิมเป๊ะ (Gun Aura หาเป้า 360 แบบของตัวเอง ไม่ยุ่ง)
+-- [v40] + ปุ่มแยก AUTO FARM BOT (ฟามบอทอัตโนมัติ กดปุ่มเดียวจบ หน้า Combat):
+--   (1) กดเปิดปุ๊บ = เปิดฟังก์ชั่นที่ฟามต้องใช้ให้เอง (Silent Aim + เช็คบอท) และปิดระบบยิงอื่นที่จะไปยิงคนชั่วคราว
+--       = ยังไม่เริ่มทำอะไรเลยจนกว่าจะ "ย่อ UI" (กดปุ่ม Toggle UI) เปิด UI กลับมาเมื่อไร = ฟามพักทันที ย่อกลับ = ทำงานต่อเอง
+--       ปิดปุ่มฟาม/ยันท์ = ปล่อยปุ่มที่ค้างทุกอย่าง + คืนค่าฟังก์ชั่นทุกตัวเหมือนก่อนเปิดฟาม
+--       (ฟามปิดอยู่ = สั่งยิงยังไงก็ได้ตามปกติ ระบบเดิมไม่ถูกยุ่ง)
+--   (2) ฟามทำงาน: เห็น "บอท" เข้ามาในจอภายในวง FoV = กดคลิกขวา (เล็ง) ค้าง + แตะคลิกซ้ายยิงรัวตามสไลเดอร์ RF Rate
+--       ยิงเฉพาะบอทเท่านั้น ไม่ยิงคนเล่นเด็ดขาด (ระหว่างฟาม ระบบเล็งงดหาเป้าเป็นคนทั้งหมด) ยิงผ่านอินพุตเอนจินของเกม
+--       (VirtualInputManager ของโรบล็อกเอง แบบเดียวกับ v38 = ปุ่มอยู่ในเกมล้วนๆ ไม่มีทางหลุดไปโดนแอปอื่นแม้พับจอ/ไปเล่นเกมอื่น
+--       ไม่ใช้ mouse1press/mouse2press ของตัวรันเด็ดขาด ตามที่ผู้เล่นสั่ง "สั่งยิงยังไงก็ได้ที่ไม่ใช่ให้เมาส์กดคลิก"
+--       ตัวรันไม่มี VirtualInputManager = ตกไปยิงผ่าน Remote ของเกมแบบ v37 (Remotes.Fire + AimFlag) = ไม่มีการกดปุ่มใดๆ)
+--       แม็กว่าง = พักรอรีโหลดเอง | กดยิงแล้วเงียบ (เกมปลดเล็งเงียบๆ รีโหลด/เปลี่ยนปืน) = ปล่อยเล็งกดใหม่ให้สดเอง (watchdog แบบ Aura v38)
+--   (3) บอทตาย = ปล่อยคลิกขวา + กด E ครบ 5 ครั้ง (เก็บของ/รับตัง) แล้ววนกลับไปหาบอทใหม่เรื่อยๆ ไม่มีจบ
+--       สแกนบอทใช้ลิสต์เดิมของ v39 (เช็คบอท) เกณฑ์เป้าเดิมทั้งหมด (วง FoV / บนจอ / วอเช็คกำแพง / ไม่เล็งทีมเดียวกัน)
+-- [v41] แก้ฟามบอท "ไม่เก็บของ" (กด E แล้วเงียบ เพราะเกมขึ้นป้าย "กด [E] เพื่อปล้น" เฉพาะตอนตัวละครหันหน้าเข้าหาศพเท่านั้น):
+--   (1) ตอนยิงบอท = หันหน้าตัวละครเข้าหาบอทตัวที่กำลังยิงทุกรอบ (เขียน CFrame เอง = อินพุตเอนจิน ไม่ฉีดปุ่มใดๆ ตามกติกา v29)
+--       = บอทตายปุ๊บ ศพอยู่ตรงหน้าพอดี ป้ายปล้นขึ้นเองทันที (ตามที่ผู้เล่นสั่ง: ยิงตัวไหน = หันหน้าไปหาตัวนั้น)
+--   (2) จังหวะเก็บ = หันหน้าเข้าศพทุกรอบ + จับ "ป้ายจริง" (ProximityPrompt ที่ติดกับศพ):
+--       ป้ายขึ้นเหมือนในรูป (อยู่ในระยะ) = กดเก็บทันที ไม่รอ | ศพไกลเกินระยะป้าย = เดินเข้าไกล้เองแบบคนเดินจริง
+--       (Humanoid:MoveTo = เดินผ่านเกมเอง ไม่ฉีดปุ่ม) ถึงระยะ = หยุดเดินกดเก็บทันที
+--   (3) ศพหายไปกลางทาง (เกมลบ/เก็บเสร็จ) = ข้ามไปหาบอทใหม่ทันที ไม่กด E ในความว่าง
+--       | กันค้างทุกจุด: รอป้ายสุด 2.5 วิ / เดินหาศพสุด 8 วิ = พลาดก็วนหาบอทใหม่เอง
+--       | หมุนคว่ำ (Spin Bot) เปิดอยู่ = งดหันหน้า กันทับระบบหมุน | ฟีเจอร์อื่นทุกอย่างไม่ยุ่งเลย
+-- [v42] แก้ 3 จุดจากการใช้จริง (Auto Farm Bot):
+--   (1) แก้ "กดเปิดฟามแล้วไม่ยอมคลิกขวาค้าง (ไม่เล็ง)" = ตัวการ 2 จุด:
+--       (ก) ฟามเดิมเริ่มทำงานได้เฉพาะตอนย่อ UI (กด Toggle UI) ถ้าไม่ย่อ = ฟามยืนรอเฉยๆ ทำอะไรไม่เลย
+--       (ข) เงื่อนไขกดเล็งของฟามต้องการ aimHeldOwner == nil แต่ระบบยิงอื่น (Auto Shoot/Gun Aura/Rapid Fire)
+--       ที่เพิ่งปิดอาจค้าง "เจ้าของคลิกขวา" เอาไว้ = ฟามกดเล็งไม่ได้เลย ยิงไม่ออก บอทไม่ตาย
+--       จังหวะกด E เก็บของก็ไม่มีวันถึง (ทั้ง 2 อาการที่ผู้เล่นเจอมาจากตรงนี้ทั้งคู่)
+--       แก้: เตรียมฟาม = เคลียร์เจ้าของคลิกขวาค้างทิ้งก่อนทุกครั้ง + กดเล็งเพิ่มชั้นสำรอง VirtualUser ของโรบล็อกเอง
+--       (อินพุตเอนจินเหมือน VIM ใช้ได้แม้ตัวรันที่เรียก VIM ได้แต่ไม่ส่งต่อจริง)
+--       + watchdog เฝ้าตอบสนอง: กดเล็งค้างแล้วไม่เคยเห็นกระสุนลด 2.5 วิ = ปล่อยกดใหม่ให้สด
+--       พลาดซ้ำ 2 รอบ = สลับไปใช้ชั้น VirtualUser เองอัตโนมัติ
+--   (2) แก้ "ไม่ยอมกด E รัวๆ ตลอดเวลา": จังหวะเก็บของเดิมรอ "ป้าย กด [E] เพื่อปล้น" ขึ้นก่อนแล้วค่อยกดทีละครั้งห่างๆ (0.3 วิ)
+--       = ป้ายไม่ขึ้น (หันหน้าไม่ตรง/ยังไกล) ฟามก็นิ่ง ดูเหมือนไม่ยอมกด E เลย
+--       แก้: กด E รัวๆ ทุก ~0.12 วิ ตลอดจังหวะเก็บ (ระหว่างเดินเข้าหาศพก็กดไปด้วย ป้ายขึ้นปุ๊บโดนทันที)
+--       + ชั้นยืนยัน: fireproximityprompt ยิงป้ายตรงๆ คู่กับปุ่ม E ทุกจังหวะ = เก็บสำเร็จแน่นอนแม้คีย์เกมไม่รับ
+--       + กันค้างรวม: จังหวะเก็บยาวเกิน 12 วิ = วนกลับไปหาบอทใหม่เอง
+--   (3) เปลี่ยนวิธีเริ่มฟาม: กดปุ่ม ALT = เริ่ม/หยุดฟามทันที (แทนวิธีเดิม "เปิดปุ่มฟาม + กด Toggle UI ย่อจอถึงเริ่ม")
+--       กด Alt ปุ๊บ = เตรียมฟามและทำงานเลย ไม่ต้องย่อ UI | กด Alt ซ้ำ = หยุดฟาม ปล่อยปุ่มค้าง คืนค่าฟังก์ชั่นเดิมทุกตัว
+--       เงื่อนไขเดียวที่ยังพักให้เอง: หน้าต่าง UI ทับ "จุดคลิกกลางจอ" = ฟามพักกันคลิกไปโดนปุ่ม UI ของเราเอง
+--       (ลาก UI ไปมุมอื่น หรือย่อเก็บ = ทำงานต่อเองทันที) | ระบบอื่นทุกอย่างไม่ยุ่ง
+-- [v43] แก้ Auto Farm Bot ตามที่ผู้เล่นสั่ง "กดแล้วไห้เป็น aim bot ล็อคบอท พอบอทเกิดก็ล็อคเลย ก็คลิกขวา ละกดยิง ละก็ทำออโต้รับเงิน":
+--   (1) เล็งล็อคบอททันทีที่บอทเกิด (AIM BOT LOCK): เดิมฟามหาบอทได้เฉพาะตัวที่ "อยู่ในจอ + ในวง FoV เท่านั้น"
+--       บอทเกิดหลังหลัง/ข้างตัว/นอกวง = ฟามมองไม่เห็น ยืนนิ่งทำอะไรไม่เลย (อาการที่ผู้เล่นเจอ)
+--       ตอนนี้เพิ่มชั้นล็อค: ไม่มีบอทในวง FoV = ล็อค "บอทที่ใกล้ตัวเราสุด" ในรัศมี Farm Lock Range
+--       (สไลเดอร์ใหม่หน้า Combat ค่าเริ่ม 300 studs ปรับได้ 50-600) แม้บอทจะอยู่นอกจอ/หลังหลังก็ล็อคทันที
+--       + หมุนกล้องเข้าบอทที่ล็อคอัตโนมัติทุกรอบ (เหมือน aim bot ล็อคเป้า) + หันหน้าตัวละครเข้าบอทเหมือนเดิม
+--       + บอทที่ล็อคยังมองไม่เห็นจริง (กำแพงบัง/ยังไกล) = เดินเข้าหาบอทเองแบบคนเดินจริง
+--         (Humanoid:MoveTo ผ่านเกม = ไม่ฉีดปุ่มใดๆ ตามกติกา v29) พอเห็นจริง = คลิกขวาเล็งค้าง + ยิงรัวทันที
+--         (เงื่อนไขเดิมคงเป๊ะ: ยิงเฉพาะบอท ไม่ยิงคน / วอเช็คกำแพง / แม็กว่างพักรอรีโหลด / watchdog / Alt เริ่ม-หยุด)
+--   (2) ออโต้รับเงิน (AUTO รับเงิน พอมีเงินขึ้นไห้กดรับ): ใช้ "ค่ากดรับเงินจริงของเกม" ที่ผู้เล่นจับมาให้ (โค้ด Cobalt)
+--       = ReplicatedStorage.Remotes.ConfirmFX รับค่า "EDrink" + ตัวของที่เก็บ (สคริปต์ส่งด้วย firesignal เหมือนเกมส่งเองเป๊ะ)
+--       บอทตาย = จังหวะเก็บเดิม (หันหน้าเข้าศพ + กด [E] รัวๆ + fireproximityprompt) "เพิ่มชั้นส่งค่ารับเงินทุกจังหวะกด E"
+--       โดยหาตัวของให้ครบ 3 ชั้น: (ก) ศพบอทที่เพิ่งยิง (ข) กล่อง/เงินที่โผล่รอบศพ 30 studs (โมเดลไม่มี Humanoid)
+--       (ค) ของที่เกมซ่อนไว้นอก Workspace แบบตัวอย่าง GetNil = สแกน getnilinstances() ใกล้จุดนั้นแล้วส่งค่ารับให้ครบ
+--       = เงินขึ้นปุ๊บ สคริปต์กดรับแทนผู้เล่นทุกจังหวะ ไม่ต้องกดเอง (Remote ไม่มีในเกมไหน = ข้ามอัตโนมัติ ไม่ error)
+--   | ฟีเจอร์อื่นทุกอย่างไม่ยุ่ง (Silent Aim/ESP/Gun Aura/Rapid Fire/หมุนคว่ำ/Speed Boost เหมือน v42 เป๊ะ)
+-- [v47] แก้ Potassium ขึ้น "Out of local registers when trying to allocate CreatePage: exceeded limit 200": ตัวแปร local ระดับไฟล์เกินลิมิต 200 ตัวของ Luau (236 ตัว)
+--   ย้ายตัวแปร Connection 19 ตัวเข้าตาราง Conns + ครอบช่วงโค้ดที่ตัวแปรหมดอายุในตัวเองด้วย do ... end (29 บล็อก) = local สูงสุดเหลือ ~179 ตัว | การทำงานของทุกฟีเจอร์เหมือนเดิม
+-- [v45] แก้ "ยิงไม่ต้องคลิกขวา (No Aim)" ให้ยิงได้จริง: เลิกทิ้งคลิกที่เกมกลืน (gpe) แยก UI ด้วยตำแหน่งคลิกแทน + กดคลิกซ้ายค้างยิงต่อเนื่อง (สไลเดอร์ No Aim Rate 1-30 ค่าเริ่ม 10)
+--   + ปล่อยคลิกขวาแล้วส่ง AimFlag(true) กลับให้เอง | ยิงผ่าน Remotes.AimFlag + Remotes.Fire ตามตัวอย่างที่จับมาเหมือนเดิม | ฟีเจอร์อื่นทุกอย่างไม่ยุ่ง
+-- [v46] รองรับตัวรัน Potassium: เติมฟังก์ชันตัวรันที่อาจไม่มี (กันสคริปต์พังตั้งแต่บรรทัดแรก) + ครอบ hook/GetService/Drawing ด้วย pcall/ตัวสำรอง
+-- ฟังก์ชันที่ตัวรันมีอยู่แล้วใช้ของตัวรันเอง ไม่ถูกทับ | ที่ไม่มี = ใช้ตัวสำรองเงียบๆ (ฟีเจอร์ที่ต้องพึ่งฟังก์ชันนั้นจะข้ามเอง ไม่ error)
+if not newcclosure then newcclosure = function(f) return f end end
+if not clonefunction then clonefunction = function(f) return f end end
+if not checkcaller then checkcaller = function() return false end end
+if not getnamecallmethod then getnamecallmethod = function() return "" end end
+if not getgenv then getgenv = function() return _G end end
+if not hookmetamethod and getrawmetatable and setreadonly then
+    hookmetamethod = function(obj, mm, fn)
+        local mt = getrawmetatable(obj)
+        local old = mt[mm]
+        setreadonly(mt, false)
+        mt[mm] = fn
+        setreadonly(mt, true)
+        return old
+    end
+end
+if not (Drawing and Drawing.new) then
+    -- ไม่มี Drawing = ESP/วง FoV/เส้นเล็งไม่แสดง แต่ฟีเจอร์อื่นยังทำงาน
+    Drawing = { new = function()
+        return setmetatable({}, {
+            __newindex = rawset,
+            __index = function(_, k)
+                if k == "Remove" or k == "Destroy" then return function() end end
+                return nil
+            end,
+        })
+    end }
+end
+
 local Players = game:GetService("Players")
 
 local UserInputService = game:GetService("UserInputService")
@@ -70,7 +169,8 @@ if isfile and isfile("VodkaHub_Config.json") then
 end
 
 local Unloaded = false
-local FOVCircle, ESPConn, SpinBtn, BGConn -- ประกาศไว้ก่อน เพื่อให้ปุ่มอื่น/ปุ่มลับเรียกใช้ได้
+local FOVCircle, AimLine, AimLock, SpinBtn -- ประกาศไว้ก่อน เพื่อให้ปุ่มอื่น/ปุ่มลับเรียกใช้ได้ (AimLine/AimLock = [v39] เส้นเล็ง FoV→หัวเป้า + วงทาบหัว)
+local Conns = {} -- [v47] ตัวแปร Connection ทั้งหมดเก็บเป็น field ของตารางเดียว (กันลิมิต local 200 ตัวของ Luau/Potassium: "Out of local registers")
 local spinFeetPos = nil -- [v18] จุดปลายเท้าที่โผล่พ้นพื้นตอนคว่ำ (hook กระสุนอ่านตรงนี้ = กระสุนออกจากตีน)
 
 -- ===== THEME (v4 : Cyber Grid - เขียวนีออน) =====
@@ -110,7 +210,12 @@ local Settings = {
     RapidFireAimRequired = false, -- [v10][v36] Aim Required: เปิด = ยิงรัวเฉพาะตอนเล็งมีเป้าใน FOV ที่มองเห็นจริง | ปิด (ค่าเริ่มต้น) = เปิด Rapid Fire แล้วยิงเองต่อเนื่องทันที ไม่ต้องกดคลิกอะไรเลย (แบบ Rapid Fire ของ MUZER)
     RapidFireRate = 60,     -- [v35] ความรัวของ Rapid Fire (นัดต่อวินาที) ปรับได้ที่สไลเดอร์ RF Rate หน้า Combat (ค่าเริ่ม 60 = ระดับความรัวของ Rapid Fire ตัวอ้างอิง, ตั้งได้ 10-100)
     ShootNoAim = false,     -- [v32] ยิงไม่ต้องกดคลิกขวา (No Aim): ส่ง AimFlag(true) ค้างไว้ = กดคลิกซ้ายยิงได้เลยโดยไม่ต้องเล็ง (ปุ่มอยู่หน้า Combat)
+    NoAimRate = 10,         -- [v45] No Aim: ค้างคลิกซ้าย = ยิงต่อเนื่องกี่นัด/วิ (สไลเดอร์ No Aim Rate หน้า Combat ปรับ 1-30 | ปืนกึ่งอัตโนมัติตั้งต่ำๆ)
     ShootCorpses = true,        -- [v15] ยิงศพ: เล็ง/ยิง "คนล้ม (Downed)" และ "ศพ HP หมด" ได้ = ยิงซ้ำรับตัง (เปิดมาให้เลย ปิดได้ในหน้า Combat)
+    TargetBots = true,      -- [v39] เช็คบอท: เปิด = Silent Aim/Auto Shoot เล็งบอท/NPC ในแมพได้ด้วย (FOV/วอเช็คเดิมทุกอย่าง) ปิด = เล็งแต่คนเล่น (ปุ่มหน้า Combat)
+    AutoFarmBot = false,    -- [v40][v42] ปุ่มแยก Auto Farm Bot (หน้า Combat): กด ALT = เริ่ม/หยุดฟามทันที (ไม่ต้องย่อ UI แล้ว | ยิงเฉพาะบอท ไม่ยิงคน | บอทตาย = กด E รัวๆ เก็บของแล้ววนหาบอทใหม่)
+    FarmLockRange = 300,    -- [v43] รัศมีล็อคบอทของ Auto Farm Bot (studs): บอทเกิดที่ไหนในรัศมีนี้ = ล็อคทันที (หมุนกล้อง+หันหน้า+เดินเข้าหา) แม้อยู่นอกจอ/หลังหลัง ปรับได้ที่สไลเดอร์ Farm Lock Range หน้า Combat
+    FarmAutoMoney = true,   -- [v43] ออโต้รับเงินของฟาม: บอทตาย/เงินขึ้น = ส่งค่ากดรับเงินของเกม (Remotes.ConfirmFX "EDrink" ที่ผู้เล่นจับมาให้) คู่กับกด [E] รัวๆ ทุกจังหวะ
     GunAura = false,        -- [v23] Gun Aura: ยิงรอบตัว 360 องศาอัตโนมัติ ไม่ต้องกดคลิกขวาเล็ง/หันจอหาเป้า = เลือกเป้าใกล้ตัวสุดรอบตัวยิงเอง
     GunAuraRange = 150,     -- [v23] รัศมี (studs) หาเป้าของ Gun Aura ปรับได้ที่สไลเดอร์ Aura Range
     GunAuraAutoFire = true, -- [v25] โหมดยิงของ Gun Aura: true = AUTO ปืนยิงเองอัตโนมัติ (เดิม) | false = MANUAL กดยิงเอง แต่กระสุนยังหลอกทิศเข้าเป้า 360° (สลับที่ปุ่ม Aura Fire หน้า Combat)
@@ -160,6 +265,7 @@ local function SaveConfig()
     end
 end
 
+do -- [v47] ครอบช่วงนี้เพื่อคืน local register (กันลิมิต local 200 ตัว: "Out of local registers")
 local function LoadConfig()
     if isfile and isfile(ConfigFile) then
         pcall(function()
@@ -177,6 +283,7 @@ local function LoadConfig()
     end
 end
 LoadConfig()
+end -- [v47] จบบล็อกคืน local register
 
 -- ===== MODULES & LOGIC =====
 local ClientHitboxes
@@ -439,6 +546,38 @@ end
 -- และแคชผลไว้ 0.03 วิ เพื่อไม่ให้ Auto Shoot กับ Silent Aim คำนวณซ้ำกันหลายรอบในเฟรมเดียว
 -- [v8] แคชเก็บ "part ของเป้า" แทนพิกัด = ทุกครั้งที่ยิงจะอ่านพิกัดล่าสุด + คำนวณ Prediction ใหม่เสมอ
 -- (เดิมแคชพิกัดที่ผ่าน Prediction แล้ว เป้าเคลื่อนระหว่าง 0.03 วิ กระสุนเลยหลุดหัวนิดๆ ตอนยิงรัว)
+
+-- ===== [v39] เช็คบอท (TARGET BOTS) : Silent Aim เล็งบอท/NPC ได้ =====
+-- เดิมระบบเล็งหาเป้าจาก ClientHitboxes.folders เท่านั้น = ได้แค่ตัวผู้เล่น
+-- บอท/NPC ในแมพ (โมเดลมี Humanoid แต่ไม่ใช่ตัวผู้เล่น) ไม่มีทางโดนเล็ง = ยิงบอทไม่เคยเข้าหัว
+-- เปิดปุ่ม Target Bots = เพิ่มบอทเข้าชุดเป้าเดียวกับคน (FOV/วอเช็คกำแพง/Aim Part/ทีม/ศพ เกณฑ์เดิมทุกอย่าง)
+-- สแกนหาบอทเป็นชุดทุก 0.5 วิ (เก็บลิสต์ไว้ใช้ระหว่างสแกน = ไม่เดินหาทุกเฟรมจนแลค)
+local BotAim = { list = {}, t = 0 }
+local function RescanBots()
+    local found = {}
+    pcall(function()
+        local function walk(parent, depth)
+            for _, obj in pairs(parent:GetChildren()) do
+                if obj:IsA("Model") then
+                    if obj:FindFirstChildOfClass("Humanoid") then
+                        -- บอท = โมเดลมี Humanoid + ไม่ใช่ตัวเรา/ตัวผู้เล่น (ผู้เล่นมีระบบเดิมจัดการอยู่แล้ว ไม่นับซ้ำ)
+                        if not Players:GetPlayerFromCharacter(obj)
+                            and not (ClientHitboxes and ClientHitboxes.folders and ClientHitboxes.folders[obj]) then
+                            found[#found + 1] = obj
+                        end
+                    elseif depth < 3 then
+                        walk(obj, depth + 1) -- โมเดลครอบบอทอีกชั้น (เช่น Folder งาน > Model > Model บอท)
+                    end
+                elseif obj:IsA("Folder") and depth < 3 then
+                    walk(obj, depth + 1)
+                end
+            end
+        end
+        walk(Workspace, 1)
+    end)
+    BotAim.list = found
+end
+
 local aimCachePart, aimCacheChar, aimCacheTime = nil, nil, 0
 
 local function ApplyPrediction(pos, char)
@@ -447,6 +586,44 @@ local function ApplyPrediction(pos, char)
     end
     return pos
 end
+
+-- ===== [v40] AUTO FARM BOT : สถานะของระบบฟามบอท (ปุ่มอยู่หน้า Combat) =====
+-- รวมสถานะทั้งหมดเป็นตารางเดียว = ไม่เพิ่ม local ระดับไฟล์ (กันลิมิต register ของ Luau ประเด็น v21)
+-- GetClosestTarget อ่าน AFarm.active ตอนฟามกำลังทำงาน = งดเล็งคนเล่นทุกตัว (ยิงเฉพาะบอท ไม่ยิงคน)
+local AFarm = {
+    enabled = false,        -- ปุ่ม Auto Farm Bot เปิดอยู่ไหม
+    active = false,         -- กำลังฟามอยู่ไหม ([v42] เริ่มด้วยการกด Alt แล้ว ไม่ต้องย่อ UI ก่อนเหมือนเดิม)
+    prev = nil,             -- ค่าฟังก์ชั่นก่อนเปิดฟาม (ปิดฟาม = คืนค่าเดิมทุกตัว)
+    phase = "idle",         -- idle = หาบอท | shoot = กำลังยิงบอท | loot = บอทตาย กำลังกด E เก็บของ
+    targetChar = nil,       -- บอทเป้าปัจจุบัน (ถือยิงจนตายก่อน ค่อยหาตัวใหม่)
+    targetPart = nil,       -- ส่วนของบอทที่เล็งอยู่ (หัว/ตัว ตามปุ่ม Aim Part)
+    aimDown = false,        -- ฟามกดคลิกขวา (เล็ง) ค้างอยู่ไหม (อินพุตเอนจิน VIM เท่านั้น ไม่ใช้ mouse2press เด็ดขาด)
+    lmbDown = false,        -- ฟามกดคลิกซ้ายค้างอยู่ไหม (ระหว่างจังหวะแตะยิง)
+    tapStartAt = 0,         -- เวลาเริ่มกดคลิกซ้ายของแตะปัจจุบัน (กดค้าง 0.03 วิ/แตะ เหมือน Aura v38)
+    tapNext = 0,            -- เวลาแตะนัดถัดไป (ตามสไลเดอร์ RF Rate + หน่วงแตะแรก 0.15 วิหลังกดเล็ง)
+    aimPressedAt = 0,       -- เวลาเพิ่งกดเล็งให้ล่าสุด (grace ของ watchdog)
+    tapMiss = 0,            -- นับกดผ่านชั้นอินพุตไม่สำเร็จติดกัน (ครบ 3 = ตัวรันไม่มี VIM = ยิงผ่าน Remote แทน)
+    fallbackRemote = false, -- ยิงผ่าน Remote ของเกมแทน (Remotes.Fire + AimFlag = ไม่มีการกดปุ่มใดๆ เลย)
+    ownAim = false,         -- ฟามเป็นคนส่ง AimFlag(true) เองไหม (หยุด = คืนค่า false เฉพาะที่ตัวเองส่ง)
+    snap = nil,             -- สแนปช็อตช่องกระสุนจริง (watchdog: กดยิงแล้วเงียบ = ปล่อยเล็งกดใหม่ให้สด)
+    capAt = 0,              -- เวลาจับสแนปช็อตกระสุนล่าสุด (อ่านค่าไม่ได้นาน 2 วิ = จับใหม่ กันสแนปช็อตเก่าหมดอายุ)
+    sawAmmoOnce = false,    -- เคยเห็นช่องกระสุนที่จับไว้มีค่ามากกว่า 0 (กันช่องค่า 0 หลอกหยุดยิงตาย)
+    lastDropAt = 0,         -- เวลาล่าสุดที่เห็นกระสุนลด = ยิงออกจริง
+    lootLeft = 0,           -- จำนวน E ที่ยังต้องกด (บอทตาย = 5 ครั้ง)
+    lootNext = 0,           -- เวลากด E ครั้งถัดไป / พักหาบอทใหม่
+    eDown = false,          -- กด E ค้างอยู่ไหม (ระหว่างจังหวะกด)
+    eUpAt = 0,              -- เวลาปล่อย E
+    lootChar = nil,         -- บอทที่เพิ่งตาย (กด E เก็บของรอบตัวศพนั้น)
+    lootSince = 0,          -- [v41] เวลาเริ่มจังหวะเก็บ (นับ timeout รอป้าย กด [E] เพื่อปล้น)
+    walkTill = 0,           -- [v41] เวลาหมดอายุการเดินเข้าหาศพ (ศพไกล = เดินเข้าใกล้ก่อนให้ป้ายขึ้น สุด 8 วิ)
+    noteAt = 0,             -- เวลาอัปเดตข้อความสถานะบน UI ล่าสุด
+    note = nil,             -- ป้ายสถานะบน UI (สร้างตอนสร้างหน้า Combat)
+    -- [v43] ระบบล็อคบอท + ออโต้รับเงิน
+    approachAt = 0,         -- เวลาเริ่มเดินเข้าหาบอทที่ล็อคอยู่ (บอทมองไม่เห็น = เดินเข้าหา นานเกิน 10 วิ = ข้ามตัวนี้ไปก่อน)
+    skipChar = nil,         -- บอทที่เดินเข้าไปไม่ถึง (กำแพงทึบ/เกมไม่ให้ทางผ่าน) = พักตัวนี้ไปล็อคตัวอื่นก่อน
+    skipUntil = 0,          -- เวลาหมดอายุการพักของบอทที่ข้าม (หมดแล้วลองล็อคใหม่ได้)
+    moneyNext = 0,          -- เวลาส่งค่ากดรับเงิน (ConfirmFX) ครั้งถัดไป (กันส่งรัวเกิน 0.15 วิ/ครั้ง)
+}
 
 local function GetClosestTarget()
     -- [v10] เพิ่ม RapidFire เข้าเงื่อนไข = Aim Required ของ Rapid Fire ใช้ระบบหาเป้านี้ได้แม้ปิด Silent Aim/Auto Shoot
@@ -461,7 +638,8 @@ local function GetClosestTarget()
         local center = GetFOVCenter()
         local cands = {}
         for char, folder in pairs(ClientHitboxes.folders) do
-            if typeof(char) == "Instance" and char ~= LocalPlayer.Character then
+            -- [v40] ฟามบอทกำลังทำงาน = งดเล็งคนเล่นทุกตัว (ยิงเฉพาะบอท ไม่ยิงคน ตามที่ผู้เล่นสั่ง)
+            if (not AFarm.active) and typeof(char) == "Instance" and char ~= LocalPlayer.Character then
                 local hum = char:FindFirstChildOfClass("Humanoid")
                 -- [v15] Shoot Corpses (ยิงศพเก็บตัง): เกมนี้ยิงคนที่ล้มแล้วซ้ำอีกนัด = ได้เงิน/ค่าหัว
                 -- เปิดปุ่ม = เล็ง/ยิง "คนล้ม (Downed)" และ "ศพ HP หมด" ได้ด้วย (Silent Aim + Auto Shoot + Rapid Fire ใช้เป้าชุดนี้ร่วมกัน)
@@ -475,6 +653,33 @@ local function GetClosestTarget()
                                 local dist = (Vector2.new(sp.X, sp.Y) - center).Magnitude
                                 if dist < Settings.FOV then
                                     cands[#cands + 1] = { part = part, pos = part.Position, dist = dist, char = char }
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+        end
+
+        -- [v39] เปิดเช็คบอท = เพิ่มบอท/NPC เข้าชุดเป้า (เกณฑ์เดียวกับคน: FOV/ทีม/ศพ แล้วเช็คกำแพงรวมกันด้านล่าง)
+        if Settings.TargetBots then
+            if (tick() - BotAim.t) > 0.5 then
+                BotAim.t = tick()
+                RescanBots()
+            end
+            for _, botChar in pairs(BotAim.list) do
+                if typeof(botChar) == "Instance" and botChar.Parent then
+                    local hum = botChar:FindFirstChildOfClass("Humanoid")
+                    if hum and (hum.Health > 0 or Settings.ShootCorpses)
+                        and (botChar:GetAttribute("Downed") ~= true or Settings.ShootCorpses) then
+                        if (not Settings.IgnoreTeam) or (not SameTeam(botChar)) then
+                            for _, part in pairs(GetAimCandidates(botChar, nil)) do
+                                local sp, onScreen = Camera:WorldToViewportPoint(part.Position)
+                                if onScreen then
+                                    local dist = (Vector2.new(sp.X, sp.Y) - center).Magnitude
+                                    if dist < Settings.FOV then
+                                        cands[#cands + 1] = { part = part, pos = part.Position, dist = dist, char = botChar }
+                                    end
                                 end
                             end
                         end
@@ -557,7 +762,9 @@ local function GetGunAuraTarget()
     return nil
 end
 
+do -- [v47] ครอบช่วงนี้เพื่อคืน local register (กันลิมิต local 200 ตัว: "Out of local registers")
 local oldNamecall
+local okNamecallHook = pcall(function() -- [v46] Potassium: hook ไม่ติด = ข้ามเฉพาะชั้นนี้ ไม่ให้สคริปต์ทั้งตัวพัง
 oldNamecall = hookmetamethod(game, "__namecall", newcclosure(function(self, ...)
     local method = getnamecallmethod()
     if Unloaded then return oldNamecall(self, ...) end
@@ -601,6 +808,8 @@ oldNamecall = hookmetamethod(game, "__namecall", newcclosure(function(self, ...)
     end
     return oldNamecall(self, ...)
 end))
+end)
+end -- [v47] จบบล็อกคืน local register
 
 -- ===== NO RECOIL & NO SPREAD (v6 : 4 ชั้น แก้อาการ "บางทีได้บางทีไม่ได้") =====
 -- ชั้น 1 : กวาดล้างค่า recoil/spread ในโมดูลของเกม (ClientState + Config ทุกตาราง) ทุกเฟรม
@@ -640,7 +849,7 @@ end
 -- [FIX v6] นิ้วที่วางบนปุ่ม UI (จอยเดิน/ปุ่มยิง) ไม่นับเป็นการหมุนกล้องอีกต่อไป
 -- เดิม: เดิน+ยิงพร้อมกันบนมือถือ = นิ้วบนจอยขยับทุกเฟรม = ระบบคิดว่าเราหมุนกล้องเอง = ปล่อยให้ดีด
 local camTouchIds = {}
-local NRFireConn = UserInputService.InputBegan:Connect(function(input, gpe)
+Conns.NRFireConn = UserInputService.InputBegan:Connect(function(input, gpe)
     if input.UserInputType == Enum.UserInputType.MouseButton1 then
         lmbReal = true
         lastShotTime = tick()
@@ -655,7 +864,7 @@ local NRFireConn = UserInputService.InputBegan:Connect(function(input, gpe)
         end
     end
 end)
-local NRFireEndConn = UserInputService.InputEnded:Connect(function(input)
+Conns.NRFireEndConn = UserInputService.InputEnded:Connect(function(input)
     if input.UserInputType == Enum.UserInputType.MouseButton1 then
         lmbReal = false
         lastShotTime = tick() -- พึ่งปล่อยนัดสุดท้าย = แรงดีดยังไม่หาย ให้เกรซไว้
@@ -667,7 +876,7 @@ local NRFireEndConn = UserInputService.InputEnded:Connect(function(input)
         camTouchIds[input.UserId or 0] = nil
     end
 end)
-local NRTouchConn = UserInputService.InputChanged:Connect(function(input)
+Conns.NRTouchConn = UserInputService.InputChanged:Connect(function(input)
     if input.UserInputType == Enum.UserInputType.Touch then
         if camTouchIds[input.UserId or 0] and input.Delta.Magnitude > 0.01 then
             camTouchMoved = true -- ลากนิ้วนอก UI = หมุนกล้องเองจริง
@@ -973,6 +1182,7 @@ end)
 -- [v7 PERF] ล็อกจังหวะเดียว (Last+500 = หลังทุกอย่าง) พอแล้ว ไม่ต้องล็อก 2 จังหวะพร้อมกัน
 -- เหตุผล: ภาพที่จอแสดงคือสภาพกล้อง "หลัง callback ตัวสุดท้าย" เกมเขียนกล้องก่อนหน้านั้นจังหวะไหนก็โดนดึงกลับเสมอ
 -- เดิม bind 2 ตัวรันงานเดียวกันทุกเฟรม = แรงเปล่า 2 เท่า (และ GetMouseDelta ก็เรียกซ้ำ)
+do -- [v47] ครอบช่วงนี้เพื่อคืน local register (กันลิมิต local 200 ตัว: "Out of local registers")
 local function NR_LateStep()
     if Unloaded then return end
     if not (Settings.NoRecoil and Settings.NoCameraKick) then
@@ -1001,6 +1211,7 @@ local function NR_LateStep()
     camTouchMoved = false
 end
 RunService:BindToRenderStep("VodkaNoRecoilLate", Enum.RenderPriority.Last.Value + 500, NR_LateStep)
+end -- [v47] จบบล็อกคืน local register
 
 -- [v8 PERF] หมุนหลังบ้านแบบ event-driven เท่าที่จำเป็น
 -- สาเหตุ "กระตุกเป็นช่วง" ที่ยังหลงเหลือใน v7: รอบสำรองยังสแกน getgc ใหญ่ "ทุก 12 วินาที" ตอน No Recoil เปิด
@@ -1084,9 +1295,9 @@ end
 
 -- จับ "เปลี่ยนปืน/เปลี่ยน viewmodel": เกมส่วนใหญ่ยัด model ปืนเข้า Camera
 -- [v8] รับเฉพาะ Model เท่านั้น + debounce 3 วิ = เกมยัด effect/shake ใส่ Camera ถี่ๆ ไม่ทำให้สแกนรัวจนกระตุก
-local NRCamChildConn
+-- (NRCamChildConn ถูกย้ายไปเป็น field ของ Conns แล้ว ไม่ต้องประกาศ local)
 pcall(function()
-    NRCamChildConn = Camera.ChildAdded:Connect(function(child)
+    Conns.NRCamChildConn = Camera.ChildAdded:Connect(function(child)
         -- [v14] Rapid Fire ก็ต้องรีสแกนตอนเปลี่ยนปืนเหมือนกัน (จับคูลดาวน์ของปืนใหม่ทันที ไม่ต้องรอรีสปอร์น)
         if Unloaded or (not Settings.NoRecoil and not Settings.RapidFire) then return end
         if not child:IsA("Model") then return end
@@ -1099,7 +1310,7 @@ pcall(function()
     end)
 end)
 
-local NRSpawnConn = LocalPlayer.CharacterAdded:Connect(function()
+Conns.NRSpawnConn = LocalPlayer.CharacterAdded:Connect(function()
     task.delay(1.5, function() doNRScan("respawn") end)
 end)
 
@@ -1381,7 +1592,7 @@ local function SetFire(down)
     end
 end
 
-local AutoShootConn = RunService.RenderStepped:Connect(function()
+Conns.AutoShootConn = RunService.RenderStepped:Connect(function()
     if Unloaded then return end
     -- [v25] พับจอ/สลับไปแอปอื่นอยู่ = งดกดปุ่มยิง/คลิกขวาสังเคราะห์ทั้งหมด (กันผีกดระหว่างไม่ได้เปิดเกม)
     if appFocus.unfocused then
@@ -1527,7 +1738,7 @@ end
 
 -- จับ "แตะยิงทีเดียว" ของผู้เล่น (PC): กด -> ปล่อยภายใน 0.3 วิ = เริ่ม dump ทั้งคลิป
 -- กดค้างเกินนั้น = ยิงเองตามปกติ (ไม่เริ่ม dump) และกรอง event ที่สคริปต์ยิงเองทิ้งด้วย lastSynthFireChange
-local DumpBeganConn = UserInputService.InputBegan:Connect(function(input, gpe)
+Conns.DumpBeganConn = UserInputService.InputBegan:Connect(function(input, gpe)
     if Unloaded or gpe then return end
     if input.UserInputType == Enum.UserInputType.MouseButton1 then
         if Settings.MagDump and not magDumpActive and (tick() - lastSynthFireChange) > 0.15 then
@@ -1535,7 +1746,7 @@ local DumpBeganConn = UserInputService.InputBegan:Connect(function(input, gpe)
         end
     end
 end)
-local DumpEndedConn = UserInputService.InputEnded:Connect(function(input)
+Conns.DumpEndedConn = UserInputService.InputEnded:Connect(function(input)
     if Unloaded then return end
     if input.UserInputType == Enum.UserInputType.MouseButton1 and magDumpState.tapPendingStart then
         local held = tick() - magDumpState.tapPendingStart
@@ -1546,7 +1757,7 @@ local DumpEndedConn = UserInputService.InputEnded:Connect(function(input)
     end
 end)
 
-local MagDumpConn = RunService.RenderStepped:Connect(function()
+Conns.MagDumpConn = RunService.RenderStepped:Connect(function()
     if Unloaded or not magDumpActive or appFocus.unfocused then return end -- [v25] พับจอ = พักลูป (ตัวปล่อยปุ่มตอนสลับแอปจัดการแล้ว)
     local now = tick()
 
@@ -1768,6 +1979,7 @@ end)
 local remoteFire = {
     fireRemote = nil,   -- Remotes.Fire (ตัวยิงจริงของเกม)
     aimRemote = nil,    -- Remotes.AimFlag (สถานะเล็งของเกม)
+    confirmFX = nil,    -- [v43] Remotes.ConfirmFX (ค่ากดรับเงิน/เก็บของจริงของเกม = ตามโค้ด Cobalt ที่ผู้เล่นจับมาให้)
     remotesAt = 0,      -- เวลาล่าสุดที่ลองหา Remote (หาไม่เจอ = พัก 1 วิค่อยลองใหม่ ไม่หน่วงเกม)
     replaying = false,  -- กำลังส่งนัดของเราเอง = ตัวจดตัวอย่างงดจด (กันจดของตัวเอง)
     muzzleOffset = nil, -- ตำแหน่งปากกระบอกปืนเทียบกล้อง (จดจากการยิงจริงของเกมเองครั้งแรกที่ผู้เล่นยิงเอง)
@@ -1789,7 +2001,7 @@ local remoteFire = {
 -- หา Remote ของเกม (Remotes.Fire / Remotes.AimFlag) แบบไม่หน่วงเกม (หาเจอเมื่อไรยิงได้ทันที)
 function remoteFire.ensureRemotes()
     if Unloaded then return end
-    if remoteFire.fireRemote ~= nil and remoteFire.aimRemote ~= nil then return end
+    if remoteFire.fireRemote ~= nil and remoteFire.aimRemote ~= nil and remoteFire.confirmFX ~= nil then return end
     local now = tick()
     if (now - remoteFire.remotesAt) < 1 then return end
     remoteFire.remotesAt = now
@@ -1803,6 +2015,11 @@ function remoteFire.ensureRemotes()
         if remoteFire.aimRemote == nil then
             local a = remotes:FindFirstChild("AimFlag")
             if a and a:IsA("RemoteEvent") then remoteFire.aimRemote = a end
+        end
+        -- [v43] Remotes.ConfirmFX = ค่ากดรับเงิน/เก็บของจริงของเกม (หาเจอเมื่อไร ฟามส่งค่ารับเงินได้ทันที)
+        if remoteFire.confirmFX == nil then
+            local c = remotes:FindFirstChild("ConfirmFX")
+            if c and c:IsA("RemoteEvent") then remoteFire.confirmFX = c end
         end
     end)
 end
@@ -1978,6 +2195,8 @@ end
 -- คืน true = กด/ปล่อยสำเร็จ | false = ตัวรันนี้ไม่มีชั้นอินพุตให้ใช้ (ผู้เรียกจะตกกลับไปใช้ทางอื่นเอง)
 remoteFire.vim = nil
 pcall(function() remoteFire.vim = game:GetService("VirtualInputManager") end)
+remoteFire.vu = nil -- [v42] ชั้นอินพุตเอนจินสำรองของฟามบอท (VirtualUser ของโรบล็อกเอง อินพุตอยู่ในเกมล้วนๆ เหมือน VIM)
+pcall(function() remoteFire.vu = game:GetService("VirtualUser") end)
 
 function remoteFire.engineMouse(btn, down)
     local c = GetFOVCenter()
@@ -2023,22 +2242,108 @@ function remoteFire.auraHoldAim()
     }
 end
 
--- [v32] ปุ่ม "ยิงไม่ต้องคลิกขวา": กดคลิกซ้าย = ยิง 1 นัดทันทีโดยไม่ต้องเล็ง (ยิงผ่าน Remote ของเกม)
--- กันยิงซ้ำทับของเกม: ผู้เล่นกดคลิกขวาเล็งเอง = เกมยิงเองอยู่แล้ว ไม่ยิงซ้ำ | เปิด Rapid Fire = RF คุมจังหวะเอง
-remoteFire.lmbConn = UserInputService.InputBegan:Connect(function(input, gpe)
-    if Unloaded or gpe then return end
-    if input.UserInputType ~= Enum.UserInputType.MouseButton1 then return end
-    if not Settings.ShootNoAim or Unloaded then return end
-    if rmbReal or magDumpActive or appFocus.unfocused then return end
-    if Settings.RapidFire then return end
+-- [v45] แก้ "ยิงไม่ต้องคลิกขวา (No Aim)" ให้ยิงได้จริง ไม่ต้องคลิกขวาเล็ง (ยิงผ่าน Remotes.AimFlag + Remotes.Fire ตามตัวอย่างที่จับมา):
+--   เดิม (v32) พัง 3 จุด: (1) ทิ้งทุกคลิกที่ gameProcessedEvent = true แต่เกมผูกปุ่มยิงด้วย ContextActionService (กลืนอินพุต) = คลิกซ้ายแทบทุกครั้งโดนทิ้ง ไม่ยิงเลย
+--   (2) ยิง 1 นัดต่อ 1 คลิกเท่านั้น (ปืนออโต้ กดค้างไม่ยิงต่อ) (3) พอผู้เล่นปล่อยคลิกขวา เกมส่ง AimFlag(false) ทับของเรา = ยิงต่อไม่ได้จนกว่าจะรอบเช็ค 1 วิ
+--   ตอนนี้: เลิกใช้ gpe เป็นตัวตัดสิน (แยกเอง: คลิกโดนปุ่ม/หน้าต่าง UI = ไม่ยิง | คลิกที่ฉากเกม = ยิง) + กดค้างคลิกซ้าย = ยิงต่อเนื่องตามสไลเดอร์ No Aim Rate
+--   + ปล่อยคลิกขวาปุ๊บ ส่ง AimFlag(true) กลับให้ทันที + ส่ง AimFlag(true) ก่อนนัดแรกของทุกคลิก | เงื่อนไขกันยิงซ้ำทับเกมคงเดิม (ผู้เล่นคลิกขวาเองอยู่/Rapid Fire/Mag Dump/พับจอ = ไม่ยิงให้)
+remoteFire.noAimHeld = false    -- กดคลิกซ้ายค้างอยู่ (เฉพาะคลิกที่ตกบนฉากเกม ไม่ใช่ UI)
+remoteFire.noAimNext = 0        -- เวลาที่อนุญาตให้ยิงนัดถัดไปของลูปกดค้าง
+remoteFire.noAimEndConn = nil   -- event ปล่อยคลิกของ No Aim
+remoteFire.noAimConn = nil      -- ลูปยิงต่อเนื่องตอนกดค้าง
+
+-- คลิกนี้ตกบน UI ไหม: ปุ่มของเกม (TextButton/ImageButton) หรือหน้าต่าง VodkaHubUI = จริง (ห้ามยิงทะลุปุ่ม/เมนู)
+-- (ลองทั้งพิกัดเมาส์ตรงๆ สำหรับ ScreenGui ที่ IgnoreGuiInset และพิกัดหักแถบบนสำหรับ ScreenGui ปกติ)
+function remoteFire.pointerOnGui()
+    local blocked = false
+    pcall(function()
+        local pg = LocalPlayer:FindFirstChild("PlayerGui")
+        if not pg then return end
+        local pos = UserInputService:GetMouseLocation()
+        local inset = game:GetService("GuiService"):GetGuiInset()
+        local hub = pg:FindFirstChild("VodkaHubUI")
+        local spots = { Vector2.new(pos.X, pos.Y), Vector2.new(pos.X - inset.X, pos.Y - inset.Y) }
+        for _, p in ipairs(spots) do
+            for _, obj in ipairs(pg:GetGuiObjectsAtPosition(p.X, p.Y)) do
+                if obj:IsA("GuiButton") or (hub and obj:IsDescendantOf(hub)) then
+                    blocked = true
+                    return
+                end
+            end
+        end
+    end)
+    return blocked
+end
+
+-- เงื่อนไขที่ No Aim ยิงแทนเกมได้ (เหมือน v32): ผู้เล่นคลิกขวาเองอยู่ = เกมยิงเองแล้ว / Rapid Fire คุมจังหวะเอง / Mag Dump มาก่อน / พับจอ = ไม่ยิง
+function remoteFire.noAimCanShoot()
+    if Unloaded or not Settings.ShootNoAim then return false end
+    if rmbReal or magDumpActive or appFocus.unfocused then return false end
+    if Settings.RapidFire then return false end
+    return true
+end
+
+-- ยิง 1 นัดของ No Aim: first = นัดแรกของคลิก (ยิงทันที เว้นอย่างน้อย 0.05 วิกันคลิกรัวเกิน) | ไม่ใช่ = ตามจังหวะ No Aim Rate
+function remoteFire.noAimTry(first)
     local now = tick()
-    if (now - remoteFire.lastNoAimShotAt) < 0.05 then return end
+    if first then
+        if (now - remoteFire.lastNoAimShotAt) < 0.05 then return end
+    elseif now < remoteFire.noAimNext then
+        return
+    end
     remoteFire.ensureRemotes()
     if remoteFire.fireRemote == nil then return end
+    local rate = math.max(Settings.NoAimRate or 10, 1)
     remoteFire.lastNoAimShotAt = now
-    if (now - remoteFire.aimSentAt) > 1 then remoteFire.sendAimFlag(true) end -- กันสถานะเล็งโดนเกมปลดเงียบๆ
+    remoteFire.noAimNext = now + (1 / rate)
+    -- ยืนยันสถานะเล็งก่อนยิง: นัดแรกของคลิก = ส่งถ้าเกิน 0.3 วิ | นัดต่อเนื่อง = ทุก ~1 วิ (กันเกมปลดเล็งเงียบๆ)
+    if (now - remoteFire.aimSentAt) > (first and 0.3 or 1) then remoteFire.sendAimFlag(true) end
     remoteFire.fireShot(remoteFire.pickHit())
+end
+
+remoteFire.lmbConn = UserInputService.InputBegan:Connect(function(input, gpe)
+    if Unloaded then return end
+    -- [v45] ไม่ทิ้งตาม gpe แล้ว (เกมกลืนคลิกซ้ายผ่าน ContextActionService = gpe เป็น true เสมอ) แยกด้วยตำแหน่งคลิกแทน
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+        if not remoteFire.noAimCanShoot() then return end
+        if UserInputService:GetFocusedTextBox() then return end -- กำลังพิมพ์แชท = ไม่ยิง
+        if remoteFire.pointerOnGui() then return end            -- คลิกโดนปุ่ม/เมนู = ไม่ยิง
+        remoteFire.noAimHeld = true
+        remoteFire.noAimNext = tick() + (1 / math.max(Settings.NoAimRate or 10, 1))
+        remoteFire.noAimTry(true)
+    elseif input.UserInputType == Enum.UserInputType.MouseButton2 then
+        -- ผู้เล่นเริ่มเล็งเอง = เกมยิงเองแล้ว หยุดยิงต่อเนื่องของเรา
+        remoteFire.noAimHeld = false
+    end
 end)
+
+remoteFire.noAimEndConn = UserInputService.InputEnded:Connect(function(input)
+    if Unloaded then return end
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+        remoteFire.noAimHeld = false
+    elseif input.UserInputType == Enum.UserInputType.MouseButton2 then
+        -- ปล่อยคลิกขวา = เกมส่ง AimFlag(false) ทับ = ส่ง true กลับให้ทันที (ยิงต่อด้วยคลิกซ้ายได้เลย)
+        if Settings.ShootNoAim then
+            task.delay(0.15, function()
+                if Unloaded or not Settings.ShootNoAim or rmbReal or appFocus.unfocused then return end
+                remoteFire.ensureRemotes()
+                remoteFire.sendAimFlag(true)
+            end)
+        end
+    end
+end)
+
+-- ลูปยิงต่อเนื่องตอนกดคลิกซ้ายค้าง (1 นัด/เฟรมสูงสุด ตามสไลเดอร์ No Aim Rate) | ปล่อยคลิก/เริ่มเล็งเอง/ปิดปุ่ม = หยุดทันที
+remoteFire.noAimConn = RunService.RenderStepped:Connect(function()
+    if not remoteFire.noAimHeld then return end
+    if Unloaded or not remoteFire.noAimCanShoot()
+        or not UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) then
+        remoteFire.noAimHeld = false
+        return
+    end
+    remoteFire.noAimTry(false)
+end)
+
 
 -- เฝ้าค้างสถานะเล็งของปุ่ม No Aim: ยืนยัน AimFlag(true) ทุก ~1 วิ
 -- = เกมปลดเล็งเงียบๆ เมื่อไร (รีโหลด/เปลี่ยนปืน) กลับมาเปิดให้เอง กดคลิกซ้ายยิงได้ตลอด ไม่ต้องกดปุ่มซ้ำ
@@ -2064,7 +2369,7 @@ end)
 -- จังหวะรัว [v35]: ยิงตามอัตราที่ผู้เล่นปรับเอง (สไลเดอร์ RF Rate, นัด/วิ ค่าเริ่ม 60 = ความรัวระดับ Rapid Fire ของ MUZER)
 --   เดิม [v34] ยิงคงที่ 0.05 วิ/นัด = ~20 นัด/วิ และปรับไม่ได้ = ไม่รัวเท่าตัวอ้างอิง | ตอนนี้ยิงชดเชยนัดค้างได้ (สูงสุด 3 นัด/เฟรม)
 --   = อัตราที่ตั้งเป็นอัตราที่ยิงออกจริง แม้ FPS จอต่ำกว่าอัตรานั้น | เงื่อนไขอื่นคงเดิมเป๊ะทุกอย่าง
-local RapidFireConn = RunService.RenderStepped:Connect(function()
+Conns.RapidFireConn = RunService.RenderStepped:Connect(function()
     if Unloaded then return end
     -- Mag Dump ทำงานอยู่ / ปิด Rapid Fire / พับจอ = งดยิง และคืนสถานะเล็งที่ตัวเองส่งไป (เหมือนเดิม)
     if not Settings.RapidFire or magDumpActive or appFocus.unfocused then
@@ -2359,10 +2664,12 @@ end)
 -- ระบบปล่อยปุ่มฉีด event คลิกออกนอกเกมด้วย mouse1release/mouse2release/VirtualInputManager ทุกครั้ง
 -- แม้ตอนนั้นจะไม่ได้เปิดฟังชั่นไหนเลย = คลิกสังเคราะห์หลุดไปโดนหน้าสลับแอป/แอปอื่น = จอรวน วนไม่จบ
 -- ตอนนี้สคริปต์ไม่มีอินพุตสังเคราะห์ให้ปล่อยแล้ว = เหลือแค่เคลียร์สถานะ + ให้เกมปล่อยปุ่มผ่านตัวเกมเอง
+do -- [v47] ครอบช่วงนี้เพื่อคืน local register (กันลิมิต local 200 ตัว: "Out of local registers")
 local function ReleaseAllSyntheticInput()
     if fireDown then SetFire(false) end -- เกมปล่อยปุ่มยิง (ผ่านเกมเท่านั้น)
     auraFire.tapDown = false
     pcall(remoteFire.auraReleaseAim) -- [v38] ปล่อยคลิกขวา/คลิกซ้ายที่ Aura กดค้าง (อินพุตเอนจิน = ไม่หลุดออกนอกเกม) + คืนสถานะเล็งที่ Aura ส่งเอง
+    pcall(function() if AFarm.onFocusLost then AFarm.onFocusLost() end end) -- [v40] ฟามบอทพัก + ปล่อยคลิกขวา/คลิกซ้ายที่ VIM กดค้าง (อินพุตในเกมล้วนๆ)
     pcall(stopMagDump) -- Mag Dump: หยุด dump + เคลียร์สถานะของตัวเอง
     pcall(rfStopTap) -- Rapid Fire: เคลียร์สถานะแตะของตัวเอง
     ReleaseAimIfVirtual(nil) -- ไม่ระบุเจ้าของ = ปล่อยคลิกขวาที่เครื่องยิงกดให้ ไม่ว่าใครเป็นเจ้าของ
@@ -2390,9 +2697,10 @@ pcall(function()
         ReleaseAllSyntheticInput()
     end)
 end)
+end -- [v47] จบบล็อกคืน local register
 
 -- ===== PLAYER MODS =====
-local JumpConn = UserInputService.JumpRequest:Connect(function()
+Conns.JumpConn = UserInputService.JumpRequest:Connect(function()
     if Settings.InfJump and LocalPlayer.Character then
         local hrp = LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
         if hrp then
@@ -2515,7 +2823,7 @@ local function scanStamina()
 end
 
 -- ตัวเสริม: ดึงค่ากลับเงียบๆ ทุก 0.25 วิ เฉพาะตอนเปิด (รายหลักคือ event ด้านบน = แทบไม่ใช้แรง)
-local StaminaLoopConn = RunService.Heartbeat:Connect(function()
+Conns.StaminaLoopConn = RunService.Heartbeat:Connect(function()
     if Unloaded then return end
     if not Settings.InfStamina or #staminaState.staminaRefs == 0 then return end
     local now = tick()
@@ -2540,7 +2848,7 @@ local StaminaLoopConn = RunService.Heartbeat:Connect(function()
 end)
 
 -- รีสแกน: ตอนรีสปอร์น + ทุก 10 วิเฉพาะตอนเปิด (เกมบางเกมสร้างที่เก็บ stamina ทีหลัง)
-local StaminaSpawnConn = LocalPlayer.CharacterAdded:Connect(function()
+Conns.StaminaSpawnConn = LocalPlayer.CharacterAdded:Connect(function()
     task.delay(2, function()
         if Settings.InfStamina and not Unloaded then scanStamina() end
     end)
@@ -2620,7 +2928,7 @@ end
 Settings.SpeedBoost = false
 
 -- ===== SPIN BOT (หมุนตัวกันหัว แต่กล้องไม่หมุน) =====
-local KeyConn = UserInputService.InputBegan:Connect(function(input, gpe)
+Conns.KeyConn = UserInputService.InputBegan:Connect(function(input, gpe)
     if Unloaded or gpe then return end
     local okKey, spinKeyEnum = pcall(function() return Enum.KeyCode[Settings.SpinKey] end)
     if okKey and spinKeyEnum and input.KeyCode == spinKeyEnum then
@@ -2659,7 +2967,7 @@ spinState.spinWallParams = RaycastParams.new() -- [v18] raycast เช็คส�
 spinState.spinWallParams.FilterType = Enum.RaycastFilterType.Exclude
 spinState.spinWallParams.IgnoreWater = true
 spinState.spinWallParams.RespectCanCollide = true -- [v19] เอฟเฟกต์/ของประดับไม่นับเป็นกำแพง เดินผ่านได้
-local SpinJumpConn = UserInputService.JumpRequest:Connect(function()
+Conns.SpinJumpConn = UserInputService.JumpRequest:Connect(function()
     if not Unloaded and Settings.SpinBot and Settings.SpinHeadDown then
         spinState.spinJumpQueued = true
     end
@@ -2997,10 +3305,10 @@ local function buildAllESP()
     espBuilt = true
     for _, p in pairs(Players:GetPlayers()) do createESP(p) end
 end
-local AddedConn = Players.PlayerAdded:Connect(function(p)
+Conns.AddedConn = Players.PlayerAdded:Connect(function(p)
     if espBuilt then createESP(p) end -- [v11] ยังไม่เปิด ESP = ไม่ต้องสร้างของคนที่เข้ามาใหม่
 end)
-local RemovingConn = Players.PlayerRemoving:Connect(function(p)
+Conns.RemovingConn = Players.PlayerRemoving:Connect(function(p)
     if espCache[p] then
         for _, l in pairs(espCache[p].Box) do l:Remove() end
         for _, l in pairs(espCache[p].Skeleton) do l:Remove() end
@@ -3065,9 +3373,11 @@ ToggleUIBtn.TextSize = 12
 ToggleUIBtn.BorderSizePixel = 0
 ToggleUIBtn.AutoButtonColor = false
 Instance.new("UICorner", ToggleUIBtn).CornerRadius = UDim.new(0, 8)
+do -- [v47] ครอบช่วงนี้เพื่อคืน local register (กันลิมิต local 200 ตัว: "Out of local registers")
 local ToggleStroke = Instance.new("UIStroke", ToggleUIBtn)
 ToggleStroke.Color = Theme.AccentDark
 ToggleStroke.Transparency = 0.1
+end -- [v47] จบบล็อกคืน local register
 ToggleUIBtn.MouseEnter:Connect(function()
     TweenService:Create(ToggleUIBtn, TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {BackgroundColor3 = Color3.fromRGB(70, 255, 190)}):Play()
 end)
@@ -3085,14 +3395,17 @@ MainFrame.BorderSizePixel = 0
 MainFrame.Active = true
 MainFrame.Visible = true
 Instance.new("UICorner", MainFrame).CornerRadius = UDim.new(0, 10)
+do -- [v47] ครอบช่วงนี้เพื่อคืน local register (กันลิมิต local 200 ตัว: "Out of local registers")
 local MainStroke = Instance.new("UIStroke", MainFrame)
 MainStroke.Thickness = 1.6
 MainStroke.Color = Theme.AccentDark
 MainStroke.Transparency = 0.25
 local MainStrokeGrad = Instance.new("UIGradient", MainStroke)
 MainStrokeGrad.Color = ColorSequence.new(Theme.Accent, Theme.AccentDark)
+end -- [v47] จบบล็อกคืน local register
 
 -- [NEW] วงแสงเรืองรอบขอบนอก (glow ring)
+do -- [v47] ครอบช่วงนี้เพื่อคืน local register (กันลิมิต local 200 ตัว: "Out of local registers")
 local GlowOuter = Instance.new("Frame")
 GlowOuter.Name = "GlowOuter"
 GlowOuter.Parent = MainFrame
@@ -3106,6 +3419,7 @@ local GlowStroke = Instance.new("UIStroke", GlowOuter)
 GlowStroke.Thickness = 4
 GlowStroke.Color = Theme.AccentDark
 GlowStroke.Transparency = 0.85
+end -- [v47] จบบล็อกคืน local register
 
 -- ===== [NEW] พื้นหลังภาพ + เอฟเฟกต์ (ขยับตามเมาส์) =====
 local BGHolder
@@ -3128,6 +3442,7 @@ BGHolder.ZIndex = 1
 Instance.new("UICorner", BGHolder).CornerRadius = UDim.new(0, 10)
 
 -- เลเยอร์ฐาน (ไล่เฉดเขียวดำ) ใช้เมื่อภาพโหลดไม่ได้
+do -- [v47] ครอบช่วงนี้เพื่อคืน local register (กันลิมิต local 200 ตัว: "Out of local registers")
 local BGBase = Instance.new("Frame")
 BGBase.Name = "BGBase"
 BGBase.Parent = BGHolder
@@ -3142,6 +3457,7 @@ BaseGrad.Color = ColorSequence.new({
     ColorSequenceKeypoint.new(0.5, Color3.fromRGB(6, 22, 15)),
     ColorSequenceKeypoint.new(1, Color3.fromRGB(2, 6, 4)),
 })
+end -- [v47] จบบล็อกคืน local register
 
 -- ภาพพื้นหลัง (ยื่นเกินขอบ BG_PAD px เพื่อให้ขยับแล้วไม่เห็นขอบโปร่ง)
 local BGImage = Instance.new("ImageLabel")
@@ -3187,6 +3503,7 @@ ScanGroup.Size = UDim2.new(1, 0, 0, 46)
 ScanGroup.Position = UDim2.new(0, 0, 0, -100)
 ScanGroup.ZIndex = 3
 
+do -- [v47] ครอบช่วงนี้เพื่อคืน local register (กันลิมิต local 200 ตัว: "Out of local registers")
 local ScanTail = Instance.new("Frame")
 ScanTail.Name = "ScanTail"
 ScanTail.Parent = ScanGroup
@@ -3202,6 +3519,7 @@ ScanTailGrad.Transparency = NumberSequence.new({
     NumberSequenceKeypoint.new(0, 1),
     NumberSequenceKeypoint.new(1, 0.55),
 })
+end -- [v47] จบบล็อกคืน local register
 
 local ScanLine = Instance.new("Frame")
 ScanLine.Name = "ScanLine"
@@ -3254,12 +3572,15 @@ TopBar.Size = UDim2.new(1, 0, 0, 36)
 TopBar.BackgroundColor3 = Theme.TopBar
 TopBar.BackgroundTransparency = 0.35
 TopBar.BorderSizePixel = 0
+do -- [v47] ครอบช่วงนี้เพื่อคืน local register (กันลิมิต local 200 ตัว: "Out of local registers")
 local TopBarGrad = Instance.new("UIGradient", TopBar)
 TopBarGrad.Rotation = 90
 TopBarGrad.Transparency = NumberSequence.new({
     NumberSequenceKeypoint.new(0, 0.45),
     NumberSequenceKeypoint.new(1, 0.85),
 })
+end -- [v47] จบบล็อกคืน local register
+do -- [v47] ครอบช่วงนี้เพื่อคืน local register (กันลิมิต local 200 ตัว: "Out of local registers")
 local TopLine = Instance.new("Frame")
 TopLine.Name = "TopLine"
 TopLine.Parent = TopBar
@@ -3270,6 +3591,7 @@ TopLine.BackgroundTransparency = 0.55
 TopLine.BorderSizePixel = 0
 local TopLineGrad = Instance.new("UIGradient", TopLine)
 TopLineGrad.Color = ColorSequence.new(Theme.Accent, Theme.AccentDark)
+end -- [v47] จบบล็อกคืน local register
 
 local Title = Instance.new("TextLabel")
 Title.Parent = TopBar
@@ -3287,6 +3609,7 @@ TitleGradient.Color = ColorSequence.new({
     ColorSequenceKeypoint.new(1.0, Color3.fromRGB(0, 255, 156)),
 })
 
+do -- [v47] ครอบช่วงนี้เพื่อคืน local register (กันลิมิต local 200 ตัว: "Out of local registers")
 local SubTitle = Instance.new("TextLabel")
 SubTitle.Parent = TopBar
 SubTitle.Size = UDim2.new(0, 200, 1, 0)
@@ -3297,6 +3620,7 @@ SubTitle.TextColor3 = Theme.Accent
 SubTitle.Font = Enum.Font.GothamBold
 SubTitle.TextSize = 10
 SubTitle.TextXAlignment = Enum.TextXAlignment.Right
+end -- [v47] จบบล็อกคืน local register
 
 local dragging, dragInput, dragStart, startPos
 TopBar.InputBegan:Connect(function(input)
@@ -3319,11 +3643,13 @@ UserInputService.InputChanged:Connect(function(input)
     end
 end)
 
+do -- [v47] ครอบช่วงนี้เพื่อคืน local register (กันลิมิต local 200 ตัว: "Out of local registers")
 local isOpen = true
 ToggleUIBtn.MouseButton1Click:Connect(function()
     isOpen = not isOpen
     MainFrame.Visible = isOpen
 end)
+end -- [v47] จบบล็อกคืน local register
 
 local TabContainer = Instance.new("Frame")
 TabContainer.Parent = MainFrame
@@ -3331,9 +3657,11 @@ TabContainer.ZIndex = 3
 TabContainer.Size = UDim2.new(1, -20, 0, 30)
 TabContainer.Position = UDim2.new(0, 10, 0, 42)
 TabContainer.BackgroundTransparency = 1
+do -- [v47] ครอบช่วงนี้เพื่อคืน local register (กันลิมิต local 200 ตัว: "Out of local registers")
 local TabLayout = Instance.new("UIListLayout", TabContainer)
 TabLayout.FillDirection = Enum.FillDirection.Horizontal
 TabLayout.Padding = UDim.new(0, 2)
+end -- [v47] จบบล็อกคืน local register
 
 local function ApplyTabVisual(btn)
     local active = btn:GetAttribute("Active") == true
@@ -3375,6 +3703,8 @@ end
 local TabCombat = CreateTab("Combat", true)
 local TabPlayer = CreateTab("Player", false)
 local TabVisuals = CreateTab("Visuals", false)
+local AFUI = {} -- [v44] เก็บ UI แท็บ Auto Farm ไว้ในตาราง (กัน local register เกิน 200)
+AFUI.Tab = CreateTab("Auto Farm", false)
 local TabSettings = CreateTab("Settings", false)
 
 local ContentFrame = Instance.new("Frame")
@@ -3386,8 +3716,10 @@ ContentFrame.BackgroundColor3 = Theme.Background
 ContentFrame.BackgroundTransparency = 0.22
 ContentFrame.BorderSizePixel = 0
 Instance.new("UICorner", ContentFrame).CornerRadius = UDim.new(0, 8)
+do -- [v47] ครอบช่วงนี้เพื่อคืน local register (กันลิมิต local 200 ตัว: "Out of local registers")
 local ContentStroke = Instance.new("UIStroke", ContentFrame)
 ContentStroke.Color = Theme.Outline
+end -- [v47] จบบล็อกคืน local register
 
 local function CreatePage()
     local page = Instance.new("Frame")
@@ -3401,11 +3733,13 @@ end
 local PageCombat = CreatePage()
 local PagePlayer = CreatePage()
 local PageVisuals = CreatePage()
+AFUI.Page = CreatePage()
 local PageSettings = CreatePage()
 
+do -- [v47] ครอบช่วงนี้เพื่อคืน local register (กันลิมิต local 200 ตัว: "Out of local registers")
 local function SwitchTab(clickedTab, page)
-    for _, p in pairs({PageCombat, PagePlayer, PageVisuals, PageSettings}) do p.Visible = false end
-    for _, t in pairs({TabCombat, TabPlayer, TabVisuals, TabSettings}) do
+    for _, p in pairs({PageCombat, PagePlayer, PageVisuals, AFUI.Page, PageSettings}) do p.Visible = false end
+    for _, t in pairs({TabCombat, TabPlayer, TabVisuals, AFUI.Tab, TabSettings}) do
         t:SetAttribute("Active", false)
         ApplyTabVisual(t)
     end
@@ -3417,8 +3751,10 @@ end
 TabCombat.MouseButton1Click:Connect(function() SwitchTab(TabCombat, PageCombat) end)
 TabPlayer.MouseButton1Click:Connect(function() SwitchTab(TabPlayer, PagePlayer) end)
 TabVisuals.MouseButton1Click:Connect(function() SwitchTab(TabVisuals, PageVisuals) end)
+AFUI.Tab.MouseButton1Click:Connect(function() SwitchTab(AFUI.Tab, AFUI.Page) end)
 TabSettings.MouseButton1Click:Connect(function() SwitchTab(TabSettings, PageSettings) end)
 SwitchTab(TabCombat, PageCombat)
+end -- [v47] จบบล็อกคืน local register
 
 local function CreateColumn(parent, xPos)
     local frame = Instance.new("Frame")
@@ -3587,9 +3923,10 @@ local function CreateButton(parent, text, callback)
 end
 
 -- ===== [NEW] BACKGROUND LOOP : ภาพขยับตามเมาส์ + แสงสแกน + จุดแสงลอย + ชื่อประกาย =====
+do -- [v47] ครอบช่วงนี้เพื่อคืน local register (กันลิมิต local 200 ตัว: "Out of local registers")
 local t0 = tick()
 local mouseSmooth = Vector2.zero
-BGConn = RunService.RenderStepped:Connect(function(dt)
+Conns.BGConn = RunService.RenderStepped:Connect(function(dt)
     if Unloaded then return end
     if not MainFrame.Visible then return end
     dt = math.clamp(dt, 0, 0.1)
@@ -3630,14 +3967,18 @@ BGConn = RunService.RenderStepped:Connect(function(dt)
     -- ชื่อประกาย (แสงวิ่งบนตัวหนังสือ)
     TitleGradient.Offset = Vector2.new(math.sin(t * 0.9) * 0.65, 0)
 end)
+end -- [v47] จบบล็อกคืน local register
 -- ===== POPULATE UI =====
 local CombatCol1 = CreateColumn(PageCombat, 5)
 local CombatCol2 = CreateColumn(PageCombat, 335)
+AFUI.C1 = CreateColumn(AFUI.Page, 5)
+AFUI.C2 = CreateColumn(AFUI.Page, 335)
 
 CreateSectionLabel(CombatCol1, "Silent Aim")
 CreateCheckbox(CombatCol1, "Enable Silent Aim", Settings.SilentAim, function(v) Settings.SilentAim = v end)
 CreateSlider(CombatCol1, "FOV Radius", 50, 800, Settings.FOV, " px", function(v) Settings.FOV = v end)
 
+do -- [v47] ครอบช่วงนี้เพื่อคืน local register (กันลิมิต local 200 ตัว: "Out of local registers")
 local AimPartBtn
 AimPartBtn = CreateButton(CombatCol1, "Aim Part: " .. Settings.AimPart, function()
     local modes = {"Auto", "Head", "Torso"}
@@ -3646,6 +3987,7 @@ AimPartBtn = CreateButton(CombatCol1, "Aim Part: " .. Settings.AimPart, function
     AimPartBtn.Text = "Aim Part: " .. Settings.AimPart
     SaveConfig()
 end)
+end -- [v47] จบบล็อกคืน local register
 
 CreateCheckbox(CombatCol1, "Auto Shoot", Settings.AutoShoot, function(v) Settings.AutoShoot = v end)
 CreateSlider(CombatCol1, "Auto Shoot Delay", 0, 500, Settings.AutoShootDelay, " ms", function(v) Settings.AutoShootDelay = v end)
@@ -3686,6 +4028,7 @@ end)
 CreateCheckbox(CombatCol1, "Aim Required (เล็งโดนเป้าถึงยิงรัว)", Settings.RapidFireAimRequired, function(v) Settings.RapidFireAimRequired = v end)
 -- [v35] สไลเดอร์ RF Rate: ปรับความรัวของ Rapid Fire เป็นนัดต่อวินาที 10-100 (ค่าเริ่ม 60 = ระดับ Rapid Fire ตัวอ้างอิง) ลากปรับได้เลยระหว่างยิงรัว
 CreateSlider(CombatCol1, "RF Rate (นัดต่อวินาที)", 10, 100, Settings.RapidFireRate, " นัด/วิ", function(v) Settings.RapidFireRate = v end)
+do -- [v47] ครอบช่วงนี้เพื่อคืน local register (กันลิมิต local 200 ตัว: "Out of local registers")
 local RFNote = Instance.new("TextLabel")
 RFNote.Parent = CombatCol1
 RFNote.Size = UDim2.new(1, 0, 0, 44)
@@ -3696,6 +4039,7 @@ RFNote.TextSize = 10
 RFNote.TextWrapped = true
 RFNote.TextXAlignment = Enum.TextXAlignment.Left
 RFNote.Text = "Rapid Fire [v36]: เปิดปุ๊บยิงเองต่อเนื่องทันที ไม่ต้องกดคลิกซ้าย/ขวา ไม่ต้องมีเป้าในจอ (แบบ Rapid Fire ของตัวอ้างอิง) | ยิงผ่าน Remote ของเกมโดยตรง (Remotes.Fire + AimFlag ตามตัวอย่างการยิงจริงของเกม) | ความรัวปรับได้ที่สไลเดอร์ RF Rate (นัดต่อวินาที 10-100, ค่าเริ่ม 60) ยิงที่จุดที่เล็ง Silent Aim เปิด = กระสุนเข้าเป้า | Aim Required: เปิด = ยิงเฉพาะตอนเล็งมีเป้าใน FOV ที่มองเห็นจริง (ค่าเริ่มต้นปิด) | แม็กว่าง = พักรอรีโหลดเอง | ปุ่ม No Aim: เปิดแล้วกดคลิกซ้ายยิงได้เลย ไม่ต้องคลิกขวาเล็ง"
+end -- [v47] จบบล็อกคืน local register
 CreateCheckbox(CombatCol1, "ยิงไม่ต้องคลิกขวา (No Aim)", Settings.ShootNoAim, function(v)
     Settings.ShootNoAim = v
     remoteFire.ensureRemotes()
@@ -3705,22 +4049,1069 @@ CreateCheckbox(CombatCol1, "ยิงไม่ต้องคลิกขวา 
         if not rmbReal then remoteFire.sendAimFlag(false) end -- ปิด = คืนสถานะเล็งปกติ (ผู้เล่นคลิกขวาเองอยู่ = เกมจัดการเอง)
     end
 end)
+-- [v45] No Aim Rate: ค้างคลิกซ้าย = ยิงต่อเนื่องกี่นัด/วิ (ปืนกึ่งอัตโนมัติ/ปืนช้าตั้งต่ำๆ เช่น 3-6 | ปืนออโต้ 10-15)
+CreateSlider(CombatCol1, "No Aim Rate (ค้างคลิกซ้าย นัดต่อวินาที)", 1, 30, Settings.NoAimRate, " นัด/วิ", function(v) Settings.NoAimRate = v end)
 
+do -- [v47] ครอบช่วงนี้เพื่อคืน local register (กันลิมิต local 200 ตัว: "Out of local registers")
 local FOVModeBtn
 FOVModeBtn = CreateButton(CombatCol2, "FOV Mode: " .. Settings.FOVMode, function()
     if Settings.FOVMode == "Mobile" then Settings.FOVMode = "PC" else Settings.FOVMode = "Mobile" end
     FOVModeBtn.Text = "FOV Mode: " .. Settings.FOVMode
     SaveConfig()
 end)
+end -- [v47] จบบล็อกคืน local register
+
+-- [v39] เช็คบอท: เปิด = Silent Aim/Auto Shoot เล็งบอท/NPC ในแมพได้ด้วย (เกณฑ์ FOV/วอเช็ค/Aim Part เดิมทุกอย่าง) | ปิด = เล็งแต่คนเล่นอย่างเดิม
+CreateSectionLabel(AFUI.C1, "Auto Farm [v44]")
+CreateCheckbox(AFUI.C1, "Target Bots (เช็คบอท)", Settings.TargetBots, function(v) Settings.TargetBots = v end)
+
+-- ===== [v40][v42] ปุ่มแยก AUTO FARM BOT (ฟามบอทอัตโนมัติ กดปุ่มเดียวจบ) =====
+-- [v42] วิธีใช้ใหม่: กดปุ่ม ALT = เริ่ม/หยุดฟามทันที (ไม่ต้องย่อ UI แล้ว — เดิมต้องกด Toggle UI ย่อจอถึงเริ่ม)
+-- เกมจะฟามเอง: เห็นบอทในวง FoV = คลิกขวาเล็งค้าง + ยิงรัว (เฉพาะบอท ไม่ยิงคน) | บอทตาย = กด E รัวๆ เก็บของ | วนต่อไม่มีจบ
+CreateSectionLabel(AFUI.C1, "Auto Farm Bot [v43] = Aim Bot ล็อคบอท + รับเงินอัตโนมัติ")
+
+-- [v40][v42] กด E ผ่านอินพุตเอนจินของเกมเท่านั้น (VirtualInputManager = ปุ่มอยู่ในเกม ไม่มีทางไปโดนแอปอื่นแม้พับจอ)
+-- [v42] เพิ่มชั้นยืนยัน: จังหวะ "กดลง" จะยิง ProximityPrompt ที่ติดกับศพตรงๆ คู่กับปุ่ม E เสมอ
+-- = ป้าย กด [E] เพื่อปล้น ขึ้นปุ๊บ เก็บสำเร็จทันที ไม่ต้องเสี่ยงกับคีย์เกมที่บางตัวรันไม่ส่งต่อจริง
+-- (fireproximityprompt = สั่ง "ในเกม" เหมือนกด E ที่ป้ายนั้นเป๊ะ ไม่มีปุ่มหลุดออกนอกหน้าต่างเหมือนกัน)
+function AFarm.pressE(down)
+    if remoteFire.vim and not AFarm.vimDead then
+        pcall(function() remoteFire.vim:SendKeyEvent(down == true, Enum.KeyCode.E, false, game) end)
+    end
+    if down then
+        pcall(function()
+            if fireproximityprompt then
+                local c = AFarm.lootChar
+                if c and typeof(c) == "Instance" and c.Parent then
+                    for _, d in pairs(c:GetDescendants()) do
+                        if d:IsA("ProximityPrompt") then fireproximityprompt(d) break end
+                    end
+                end
+            end
+        end)
+    end
+end
+-- [v41] หันหน้าตัวละครไปทางตำแหน่งเป้า/ศพ (เขียน CFrame เอง = อินพุตระดับเอนจิน ไม่ฉีดปุ่มใดๆ ตามกติกา v29)
+-- เกมนี้ขึ้นป้าย "กด [E] เพื่อปล้น" เฉพาะตอนตัวละครหันหน้าเข้าหาศพ = หันให้ก่อนถึงกด E เก็บได้ (ตามที่ผู้เล่นสั่ง)
+function AFarm.face(pos)
+    if Settings.SpinBot then return end -- หมุนคว่ำเปิดอยู่ = ระบบหมุนเป็นคนจัดการตัวละคร งดหัน กันทับกัน
+    local myChar = LocalPlayer.Character
+    if not myChar then return end
+    local hum = myChar:FindFirstChildOfClass("Humanoid")
+    if not (hum and hum.Health > 0) or hum.Sit then return end -- ตาย/นั่งรถอยู่ = ไม่ยุ่ง
+    local root = myChar:FindFirstChild("HumanoidRootPart")
+    if not (root and pos) then return end
+    pcall(function()
+        local flat = Vector3.new(pos.X, root.Position.Y, pos.Z)
+        if (flat - root.Position).Magnitude < 1 then return end
+        root.CFrame = CFrame.lookAt(root.Position, flat) -- หันหน้าเท่านั้น ตำแหน่งคงเดิมเป๊ะ
+    end)
+end
+
+-- [v43] ล็อคกล้องเข้าเป้า (AIM BOT LOCK ตามที่ผู้เล่นสั่ง "ไห้เป็น aim bot ล้อคบอท พอบอทเกิดก้ล้อคละ"):
+-- เดิมฟามหันเฉพาะ "ตัวละคร" กล้องค้างทิศเดิม = บอทเกิดหลังหลังผู้เล่นมองไม่เห็นเลย ดูเหมือนฟามไม่ทำงาน
+-- ตอนนี้หมุน "กล้อง" เข้าบอท/ศพที่ล็อคด้วยทุกรอบ (เลื่อนนุ่มๆ แบบล็อคเป้า ไม่กระตุก) = บอทเกิดตรงไหนก็เห็นทันที
+-- เขียน CFrame กล้องเอง = อินพุตระดับเอนจิน ไม่ฉีดปุ่มใดๆ | ผู้เล่นกดคลิกขวาเล็งเองอยู่ = งดล็อค (ไม่แย่งกล้องคน)
+function AFarm.lockCam(pos)
+    if Settings.SpinBot then return end -- หมุนคว่ำเปิดอยู่ = ระบบหมุนเป็นคนจัดการกล้อง งดล็อค กันทับกัน
+    if rmbReal then return end          -- ผู้เล่นเล็งเอง = เกมจัดการกล้องเองตามปกติ
+    if not pos then return end
+    pcall(function()
+        local cur = Camera.CFrame
+        local flat = Vector3.new(pos.X, cur.Position.Y, pos.Z) -- หมุนเฉพาะแนวนอน ไม่งืดกล้องขึ้นลงจนตั้งฉาก
+        if (flat - cur.Position).Magnitude < 2 then
+            flat = pos -- เป้าใกล้ตัวมาก = เอาตรง ๆ เลย
+        end
+        local want = CFrame.lookAt(cur.Position, flat)
+        Camera.CFrame = cur:Lerp(want, 0.45) -- ล็อคนุ่มๆ ทุกรอบ (0.03 วิ/รอบ = ไปถึงเป้าใน ~0.1 วิ)
+    end)
+end
+
+-- [v41] หา "ป้ายกด [E] เพื่อปล้น" (ProximityPrompt) ที่ติดกับศพ = ใช้จับว่าป้ายขึ้นจริงไหมก่อนกดเก็บ
+function AFarm.findPrompt()
+    local c = AFarm.lootChar
+    if not (c and typeof(c) == "Instance" and c.Parent) then return nil end
+    local found
+    pcall(function()
+        for _, d in pairs(c:GetDescendants()) do
+            if d:IsA("ProximityPrompt") then found = d break end
+        end
+    end)
+    return found
+end
+
+-- ===== [v43] ออโต้รับเงิน (พอมีเงินขึ้นไห้กดรับ) : ใช้ "ค่ากดรับเงินจริงของเกม" ที่ผู้เล่นจับมาให้ =====
+-- โค้ดที่ผู้เล่นจับจากเกม (Cobalt) บอกว่าเกมรับเงินด้วย event นี้:
+--   firesignal(game.ReplicatedStorage.Remotes.ConfirmFX.OnClientEvent, "EDrink", <ตัวของที่เก็บ>)
+-- ตัวของในตัวอย่างถูกหาจาก getnilinstances() ด้วยชื่อ+DebugId = ของของเกมบางทีถูกเก็บไว้ "นอก Workspace" (nil instance)
+-- และชื่อ/DebugId เปลี่ยนทุกครั้งที่เกมเกิดของใหม่ = เราหาแบบ "ตำแหน่งแทน" คือจิ้มทุกตัวที่อยู่ใกล้จุดเกิดเงิน (ศพบอท) ตามลำดับ:
+--   ชั้น 1 = ศพบอทที่เพิ่งยิงตาย (ชื่อสุ่มแบบเดียวกับตัวอย่าง เกมให้เงินจากการปล้นศพนี้)
+--   ชั้น 2 = โมเดล/กล่องเงินที่โผล่รอบศพ 30 studs (ไม่มี Humanoid = ไม่ใช่คน/บอท)
+--   ชั้น 3 = nil instance ที่อยู่ใกล้จุดนั้น (แบบ GetNil ตัวอย่าง) = ของที่เกมซ่อนไว้นอก Workspace
+-- ส่งด้วย firesignal เหมือนเกมส่งเองเป๊ะ = ปุ่มรับเงินถูกกดแทนผู้เล่นทุกจังหวะ ทุกชั้น pcall ปลอดภัย
+-- (เกมไหนไม่มี Remote นี้/ตัวรันไม่มี firesignal = คืน false เงียบๆ ฟามยังกด [E] ปกติเหมือนเดิมทุกอย่าง)
+function AFarm.confirmMoney(pos)
+    if not Settings.FarmAutoMoney then return false end
+    if not pos then return false end
+    remoteFire.ensureRemotes()
+    local ev = remoteFire.confirmFX
+    if not ev or not firesignal then return false end
+    local sent = 0
+    -- ชั้น 1: ศพบอทที่เพิ่งยิง (ตัวของหลัก = เกมให้เงินจากการปล้นศพนี้โดยตรง)
+    if AFarm.lootChar and typeof(AFarm.lootChar) == "Instance" and AFarm.lootChar.Parent then
+        if pcall(function() firesignal(ev.OnClientEvent, "EDrink", AFarm.lootChar) end) then sent = sent + 1 end
+    end
+    -- ชั้น 2: กล่อง/เงินที่โผล่รอบจุดที่กำหนด (ราก Workspace เท่านั้น = สแกนเบา ไม่หน่วงเกม)
+    if sent < 1 then
+        pcall(function()
+            local cands = {}
+            for _, obj in pairs(Workspace:GetChildren()) do
+                if typeof(obj) == "Instance" and obj ~= AFarm.lootChar and obj ~= LocalPlayer.Character
+                    and not obj:FindFirstChildOfClass("Humanoid")
+                    and not Players:GetPlayerFromCharacter(obj) then
+                    local okP, pv = pcall(function() return obj:GetPivot().Position end)
+                    if okP and pv and (pv - pos).Magnitude < 30 then
+                        cands[#cands + 1] = obj
+                        if #cands >= 2 then break end
+                    end
+                end
+            end
+            for i = 1, #cands do
+                if pcall(function() firesignal(ev.OnClientEvent, "EDrink", cands[i]) end) then sent = sent + 1 end
+            end
+        end)
+    end
+    -- ชั้น 3: ของที่เกมซ่อนไว้นอก Workspace (nil instance แบบตัวอย่าง GetNil ที่ผู้เล่นจับมา) ใกล้จุดเดียวกัน
+    if sent < 1 and getnilinstances then
+        pcall(function()
+            local nils = getnilinstances()
+            for i = 1, #nils do
+                local obj = nils[i]
+                local okP, pv = pcall(function() return obj:GetPivot().Position end)
+                if okP and pv and (pv - pos).Magnitude < 30 then
+                    if pcall(function() firesignal(ev.OnClientEvent, "EDrink", obj) end) then sent = sent + 1 end
+                    if sent >= 2 then break end
+                end
+            end
+        end)
+    end
+    return sent > 0
+end
+
+
+-- [v40][v42] กด/ปล่อยเมาส์ของฟาม (ต่างจาก remoteFire.engineMouse ที่มีชั้นสำรอง mouse1press/mouse2press
+-- ของตัวรัน = อินพุตหลุดออกนอกเกมได้ตอนพับจอ ตามที่ผู้เล่นสั่งห้าม "ไม่ใช่ให้เมาส์กดคลิกเพราะจะปล่อยฟามละเล่นเกมอื่น")
+-- ชั้น 1 = VirtualInputManager ของโรบล็อก (แบบเดิม v38/v40)
+-- ชั้น 2 = VirtualUser ของโรบล็อกเอง [v42] = อินพุตเอนจินเหมือนกัน ใช้ได้แม้ตัวรันที่เรียก VIM ได้แต่ไม่ส่งต่อจริง
+-- กดชั้นไหน = จดไว้ แล้ว "ปล่อยด้วยชั้นเดิมเสมอ" (AFarm.btnLayer) = ปุ่มไม่ค้างสถานะคนละชั้น
+-- คืน false = ทุกชั้นใช้ไม่ได้ (ผู้เรียกจะตกไปยิงผ่าน Remote ของเกมแทน = ไม่มีการกดปุ่มใดๆ ตามกติกา v29)
+-- [v42] ชั้น VirtualUser: ลอง 3 รูปแบบพิกัดกัน build ตัวรันไม่ตรงกัน (ตัวเลข / Vector2 / ไม่ส่งพิกัด)
+function AFarm.vuCall(btn, down, c)
+    local tries = {
+        function()
+            remoteFire.vu:CaptureController()
+            if btn == 1 then
+                if down then remoteFire.vu:Button2Down(c.X, c.Y) else remoteFire.vu:Button2Up(c.X, c.Y) end
+            else
+                if down then remoteFire.vu:Button1Down(c.X, c.Y) else remoteFire.vu:Button1Up(c.X, c.Y) end
+            end
+        end,
+        function()
+            remoteFire.vu:CaptureController()
+            if btn == 1 then
+                if down then remoteFire.vu:Button2Down(Vector2.new(c.X, c.Y)) else remoteFire.vu:Button2Up(Vector2.new(c.X, c.Y)) end
+            else
+                if down then remoteFire.vu:Button1Down(Vector2.new(c.X, c.Y)) else remoteFire.vu:Button1Up(Vector2.new(c.X, c.Y)) end
+            end
+        end,
+        function()
+            remoteFire.vu:CaptureController()
+            if btn == 1 then
+                if down then remoteFire.vu:Button2Down() else remoteFire.vu:Button2Up() end
+            else
+                if down then remoteFire.vu:Button1Down() else remoteFire.vu:Button1Up() end
+            end
+        end,
+    }
+    for i = 1, #tries do
+        if pcall(tries[i]) then return true end
+    end
+    return false
+end
+
+function AFarm.vimMouse(btn, down)
+    local c = GetFOVCenter()
+    AFarm.btnLayer = AFarm.btnLayer or {}
+    -- ปล่อยปุ่ม = ใช้ "ชั้นเดิมที่กด" เสมอ (จดไว้ตอนกด) = กดด้วยชั้นไหนปล่อยด้วยชั้นนั้น ปุ่มไม่ค้าง
+    if not down and AFarm.btnLayer[btn] then
+        local layer = AFarm.btnLayer[btn]
+        AFarm.btnLayer[btn] = nil
+        if layer == "vim" and remoteFire.vim then
+            if pcall(function() remoteFire.vim:SendMouseButtonEvent(c.X, c.Y, btn, false, game, 0) end) then return true end
+        elseif layer == "vu" and remoteFire.vu then
+            if AFarm.vuCall(btn, false, c) then return true end
+        end
+        -- ชั้นเดิมใช้ไม่ได้แล้ว = ตกไปลองชั้นอื่นด้านล่างตามลำดับปกติ
+    end
+    if remoteFire.vim and not AFarm.vimDead then
+        if pcall(function() remoteFire.vim:SendMouseButtonEvent(c.X, c.Y, btn, down == true, game, 0) end) then
+            if down then AFarm.btnLayer[btn] = "vim" end
+            return true
+        end
+    end
+    if remoteFire.vu then
+        if AFarm.vuCall(btn, down, c) then
+            if down then AFarm.btnLayer[btn] = "vu" end
+            return true
+        end
+    end
+    return false
+end
+
+-- [v40] ปล่อยปุ่มที่ฟามกดค้างทุกอย่าง (เฉพาะที่ฟามกดเอง = ไม่ยุ่งปุ่มของผู้เล่น/ระบบอื่น)
+function AFarm.releaseButtons()
+    if AFarm.lmbDown then
+        AFarm.lmbDown = false
+        AFarm.vimMouse(0, false)
+        lastSynthFireChange = tick()
+    end
+    if AFarm.aimDown then
+        AFarm.aimDown = false
+        if aimHeldOwner == "farm" then aimHeldOwner = nil end
+        lastSynthAimChange = tick()
+        AFarm.vimMouse(1, false)
+    end
+    if AFarm.ownAim then
+        AFarm.ownAim = false
+        if not rmbReal and not Settings.ShootNoAim then remoteFire.sendAimFlag(false) end
+    end
+    if AFarm.eDown then
+        AFarm.eDown = false
+        AFarm.pressE(false)
+    end
+end
+
+-- [v40][v42] กดปุ่มเดียว = เปิดฟังก์ชั่นที่ฟามต้องใช้ให้เอง + จดค่าเดิมไว้คืนตอนปิด
+function AFarm.start()
+    -- [v42] เคลียร์คลิกขวาที่ระบบอื่นค้างไว้ก่อน (ถ้ามี) = ฟามถึงจะกดเล็งเองได้
+    -- (เงื่อนไขกดเล็งของฟามต้องการ aimHeldOwner == nil ระบบยิงอื่นที่เพิ่งปิดอาจค้างเจ้าของเอาไว้
+    --  = ต้นตอ "เปิดฟามแล้วไม่ยอมคลิกขวาค้าง ยิงไม่ออก" ของ v40)
+    if aimHeldOwner ~= nil and not rmbReal then
+        pcall(function() ReleaseAimIfVirtual() end) -- ปล่อยตามชั้นเดิมก่อน (ปล่อยสวยให้เกมเห็น)
+        if aimHeldOwner ~= nil then aimHeldOwner = nil end -- ยังติด = เคลียร์สิทธิ์ให้ฟามรับช่วงกดเล็งต่อ
+    end
+    if AFarm.prev == nil then
+        AFarm.prev = {
+            SilentAim = Settings.SilentAim, TargetBots = Settings.TargetBots,
+            GunAura = Settings.GunAura, AutoShoot = Settings.AutoShoot,
+            RapidFire = Settings.RapidFire, ShootNoAim = Settings.ShootNoAim,
+        }
+    end
+    Settings.SilentAim = true  -- ฟามเล็งหัวบอทเอง (กระสุนหลอกเข้าบอทแม้ไม่ได้หันจอใส่)
+    Settings.TargetBots = true -- เปิดเช็คบอทให้เอง = กดปุ่มเดียวจบ
+    Settings.GunAura = false   -- ปิดระบบยิงอื่นชั่วคราว = กันไปยิงคนเล่นทับระหว่างฟาม (ปิดฟามคืนค่าให้เอง)
+    Settings.AutoShoot = false
+    Settings.RapidFire = false
+    Settings.ShootNoAim = false
+    aimCachePart, aimCacheChar, aimCacheTime = nil, nil, 0 -- เคลียร์แคชเป้าเก่า (กันค้างเป้าคนจากก่อนเปิด)
+    AFarm.phase = "idle"
+    AFarm.lootLeft = 0
+    AFarm.noteAt = 0
+end
+
+-- [v40] ปิดฟาม = ปล่อยปุ่มค้างทุกอย่าง + คืนค่าฟังก์ชั่นทุกตัวเหมือนก่อนเปิด (สั่งยิงยังไงก็ได้ตามปกติ)
+function AFarm.stop()
+    AFarm.releaseButtons()
+    AFarm.active = false
+    AFarm.phase = "idle"
+    AFarm.targetChar = nil
+    AFarm.targetPart = nil
+    AFarm.lootLeft = 0
+    AFarm.skipChar = nil -- [v43] เคลียร์รายชื่อบอทที่พักไว้ (ปิดฟามแล้วเริ่มใหม่ = ล็อคใหม่หมด)
+    AFarm.skipUntil = 0
+    if AFarm.prev then
+        Settings.SilentAim = AFarm.prev.SilentAim
+        Settings.TargetBots = AFarm.prev.TargetBots
+        Settings.GunAura = AFarm.prev.GunAura
+        Settings.AutoShoot = AFarm.prev.AutoShoot
+        Settings.RapidFire = AFarm.prev.RapidFire
+        Settings.ShootNoAim = AFarm.prev.ShootNoAim
+        AFarm.prev = nil
+    end
+    aimCachePart, aimCacheChar, aimCacheTime = nil, nil, 0
+    if AFarm.note then AFarm.note.Text = "สถานะ: ปิดอยู่" end
+end
+
+-- [v40][v42] พับจอ/สลับแอปจริงๆ = ปล่อยปุ่มค้าง ฟามพักแวบเดียว (กลับเข้าเกม = ทำงานต่อเองทันที ไม่ต้องกด Alt ซ้ำ)
+function AFarm.onFocusLost()
+    AFarm.releaseButtons()
+    AFarm.active = false
+end
+
+-- [v40] หา "บอท" ในวง FoV เท่านั้น (ใช้ลิสต์บอทเดิมของ v39 = เช็คบอท) เกณฑ์เดิมทั้งหมด:
+-- บนจอ / ในวง FoV / ไม่ทีมเดียวกัน / มองเห็นจริง (วอเช็คกำแพง) = ไม่มีทางเป็นคนเล่นแม้แต่ตัวเดียว
+function AFarm.findTarget()
+    local center = GetFOVCenter()
+    if (tick() - BotAim.t) > 0.5 then
+        BotAim.t = tick()
+        RescanBots()
+    end
+    local cands = {}
+    for _, botChar in pairs(BotAim.list) do
+        if typeof(botChar) == "Instance" and botChar.Parent then
+            local hum = botChar:FindFirstChildOfClass("Humanoid")
+            -- บอทยังมีชีวิตเท่านั้น (ตาย/ล้ม = ออกจากจังหวะยิง ไปจังหวะกด E เก็บของแทน)
+            if hum and hum.Health > 0 and botChar:GetAttribute("Downed") ~= true then
+                if (not Settings.IgnoreTeam) or (not SameTeam(botChar)) then
+                    for _, part in pairs(GetAimCandidates(botChar, nil)) do
+                        local sp, onScreen = Camera:WorldToViewportPoint(part.Position)
+                        if onScreen then
+                            local dist = (Vector2.new(sp.X, sp.Y) - center).Magnitude
+                            if dist < Settings.FOV then
+                                cands[#cands + 1] = { part = part, pos = part.Position, dist = dist, char = botChar }
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    table.sort(cands, function(a, b) return a.dist < b.dist end)
+    for i = 1, #cands do
+        local c = cands[i]
+        if (not Settings.VisibleCheck) or IsVisible(c.pos) then
+            return c.char, c.part
+        end
+    end
+
+    -- [v43] ชั้นล็อคบอท (AIM BOT LOCK ตามที่ผู้เล่นสั่ง "พอบอทเกิดก้ล้อคละ"): ไม่มีบอทในวง FoV เลย
+    -- = ล็อค "บอทที่ใกล้ตัวเราสุด" ในรัศมี Farm Lock Range ทันที แม้อยู่นอกจอ/หลังหลัง/ข้างตัว
+    -- (เดิมบอทเกิดนอกจอ = ฟามมองไม่เห็น ยืนนิ่งทำอะไรไม่เลย | ตอนนี้ล็อคไว้ก่อน แล้ว step จะหมุนกล้อง
+    --  เข้าบอท + หันหน้า + เดินเข้าหาเองจนเห็นจริง ค่อยคลิกขวาเล็ง + ยิงตามปกติ)
+    -- บอทที่เดินเข้าไปไม่ถึงนาน 10 วิ (AFarm.skipChar) = พักไปล็อคตัวอื่นก่อน 4 วิ แล้วลองใหม่
+    local myRoot = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+    if myRoot then
+        local myPos = myRoot.Position
+        local bestChar, bestPart, bestD = nil, nil, nil
+        for _, botChar in pairs(BotAim.list) do
+            if typeof(botChar) == "Instance" and botChar.Parent and botChar ~= AFarm.skipChar then
+                local hum = botChar:FindFirstChildOfClass("Humanoid")
+                if hum and hum.Health > 0 and botChar:GetAttribute("Downed") ~= true then
+                    if (not Settings.IgnoreTeam) or (not SameTeam(botChar)) then
+                        local parts = GetAimCandidates(botChar, nil)
+                        local part = parts[1]
+                        if part then
+                            local d = (part.Position - myPos).Magnitude
+                            if d <= (Settings.FarmLockRange or 300) and (bestD == nil or d < bestD) then
+                                bestChar, bestPart, bestD = botChar, part, d
+                            end
+                        end
+                    end
+                end
+            end
+        end
+        if bestChar then return bestChar, bestPart end
+    end
+    return nil, nil
+end
+
+-- [v42] กันค่า config ค้างจากรอบก่อน: เริ่มรอบใหม่ = ฟามยังไม่ทำงานเอง ต้องกด Alt (หรือกดปุ่มนี้ใน UI) เพื่อเริ่มเอง
+Settings.AutoFarmBot = false
+CreateCheckbox(AFUI.C1, "Auto Farm Bot (ฟามบอทอัตโนมัติ)", Settings.AutoFarmBot, function(v)
+    Settings.AutoFarmBot = v
+    AFarm.enabled = v
+    if v then
+        AFarm.start()
+    else
+        AFarm.stop()
+    end
+end)
+do
+    local FarmNote = Instance.new("TextLabel")
+    FarmNote.Parent = AFUI.C1
+    FarmNote.Size = UDim2.new(1, 0, 0, 42)
+    FarmNote.BackgroundTransparency = 1
+    FarmNote.TextColor3 = Color3.fromRGB(160, 220, 190)
+    FarmNote.Font = Enum.Font.Gotham
+    FarmNote.TextSize = 10
+    FarmNote.TextWrapped = true
+    FarmNote.TextXAlignment = Enum.TextXAlignment.Left
+    FarmNote.Text = "[v43] กด ALT = เริ่ม/หยุดฟามทันที (ไม่ต้องย่อ UI แล้ว) หรือกดปุ่มนี้ใน UI ก็ได้ | ฟาม = AIM BOT ล็อคบอท: บอทเกิดในวง FoV/รัศมี Farm Lock Range เมื่อไร = ล็อคทันที (กล้อง+หน้าตัวหันเข้าบอทเอง) + คลิกขวาเล็งค้าง + ยิงรัวตาม RF Rate (ยิงเฉพาะบอท ไม่ยิงคน) | บอทมองไม่เห็น (กำแพงบัง/นอกจอ) = เดินเข้าหาเองจนเห็น ค่อยยิง | บอทตาย = กด [E] รัวๆ + ออโต้รับเงิน (ส่งค่า ConfirmFX ของเกม) แล้ววนหาบอทใหม่ | UI ทับกลางจอ = ฟามพักให้เอง | กด Alt ซ้ำ/ปิดปุ่ม = คืนค่าฟังก์ชั่นเดิมทุกอย่าง"
+    AFarm.note = FarmNote
+end
+-- [v43] สไลเดอร์รัศมีล็อคบอท: บอทเกิดที่ไหนในรัศมีนี้ (แม้นอกจอ/หลังหลัง) = ฟามล็อค+หมุนกล้องเข้าบอททันที
+CreateSlider(AFUI.C1, "Farm Lock Range (รัศมีล็อคบอท)", 50, 600, Settings.FarmLockRange, " studs", function(v)
+    Settings.FarmLockRange = v
+    SaveConfig()
+end)
+-- [v43] ปุ่มเปิด/ปิดออโต้รับเงิน (ค่าเริ่มเปิดให้เลยตามที่ผู้เล่นสั่ง "ทำออโต้รับเงิน พอมีเงินขึ้นไห้กดรับ")
+CreateCheckbox(AFUI.C1, "Auto รับเงินฟาม (ConfirmFX)", Settings.FarmAutoMoney, function(v)
+    Settings.FarmAutoMoney = v
+    SaveConfig()
+end)
+
+-- ===== [v44] ฟังก์ชันจาก v12 (MUZER FARM) ย้ายมาไว้แท็บ Auto Farm =====
+-- Aim Lock หัวบอท + Wall Check + Auto Fire + Auto Loot (HoodNPC.Remote "loot") + Auto Reload + Anti-AFK
+-- ใช้ตาราง AFUI.HF เก็บสถานะ (ไม่เพิ่ม local) | หยุดเองขณะ Auto Farm Bot v43 ทำงาน กันแย่งเมาส์/กล้องกัน
+CreateSectionLabel(AFUI.C2, "NPC Farm [v12] = Aim Lock + Loot + Reload")
+do
+    local VIM = nil
+    pcall(function() VIM = game:GetService("VirtualInputManager") end) -- [v46] Potassium: GetService อาจ error = ไม่ให้พัง
+    local HF = {
+        AutoAim = false, AutoShoot = false, AutoLoot = false, WallCheck = true, AutoReload = false,
+        TargetPart = "Head", MaxDistance = 450, ReloadMaxAmmo = 20, ReloadDelay = 1.5,
+        ReloadKey = Enum.KeyCode.R, AmmoNames = {"Ammo", "CurrentAmmo", "Clip", "Mag"}, GunNames = {},
+        conns = {}, looted = {}, rightHold = false, active = true, target = nil, needReload = false, alive = true,
+    }
+    AFUI.HF = HF
+
+    local function farmBusy() return Settings.AutoFarmBot == true end
+    local function hoodFolder() return Workspace:FindFirstChild("HoodLocal") end
+    local function hoodRemote()
+        local hn = ReplicatedStorage:FindFirstChild("HoodNPC")
+        return hn and hn:FindFirstChild("Remote")
+    end
+    local function curTool()
+        local c = LocalPlayer.Character
+        return c and c:FindFirstChildOfClass("Tool")
+    end
+    local function holdingGun()
+        local t = curTool()
+        if not t then return false end
+        if #HF.GunNames == 0 then return true end
+        return table.find(HF.GunNames, t.Name) ~= nil
+    end
+    local function getAmmo()
+        local t = curTool()
+        if not t then return nil end
+        for _, n in ipairs(HF.AmmoNames) do
+            local v = t:GetAttribute(n)
+            if v == nil then
+                local o = t:FindFirstChild(n, true)
+                if o and o:IsA("ValueBase") then v = o.Value end
+            end
+            if type(v) == "number" then return v end
+        end
+        return nil
+    end
+    local function onGround(bot)
+        local r = bot:FindFirstChild("HumanoidRootPart") or bot.PrimaryPart
+        return r and r.Position.Y > -100
+    end
+    local function downed(bot)
+        local r, h = bot:FindFirstChild("HumanoidRootPart"), bot:FindFirstChild("Head")
+        if not r or not h then return false end
+        for k, v in pairs(bot:GetAttributes()) do
+            local key = tostring(k):lower()
+            if (key:find("down") or key:find("dead") or key:find("loot") or key:find("ragdoll")) and v == true then
+                return true
+            end
+        end
+        return math.abs(h.Position.Y - r.Position.Y) < 0.85
+    end
+    local function visible(part, bot)
+        if not HF.WallCheck then return true end
+        local cam = Workspace.CurrentCamera
+        local rp = RaycastParams.new()
+        rp.FilterType = Enum.RaycastFilterType.Exclude
+        rp.FilterDescendantsInstances = {LocalPlayer.Character, cam}
+        rp.IgnoreWater = true
+        local res = Workspace:Raycast(cam.CFrame.Position, part.Position - cam.CFrame.Position, rp)
+        return (not res) or res.Instance:IsDescendantOf(bot)
+    end
+    local function releaseRight()
+        if HF.rightHold then
+            HF.rightHold = false
+            pcall(function()
+                local vp = Workspace.CurrentCamera.ViewportSize
+                VIM:SendMouseButtonEvent(vp.X / 2, vp.Y / 2, 1, false, game, 1)
+            end)
+        end
+    end
+    HF.releaseRight = releaseRight
+
+    table.insert(HF.conns, UserInputService.WindowFocused:Connect(function() HF.active = true end))
+    table.insert(HF.conns, UserInputService.WindowFocusReleased:Connect(function()
+        HF.active = false
+        releaseRight()
+    end))
+    -- Anti-AFK
+    table.insert(HF.conns, LocalPlayer.Idled:Connect(function()
+        pcall(function()
+            local VU = game:GetService("VirtualUser")
+            VU:CaptureController()
+            VU:ClickButton2(Vector2.new())
+        end)
+    end))
+
+    -- Loop 1: Auto Loot
+    task.spawn(function()
+        while HF.alive and not Unloaded do
+            local folder, remote = hoodFolder(), hoodRemote()
+            if HF.AutoLoot and folder and remote and holdingGun() then
+                local any = false
+                for _, bot in ipairs(folder:GetChildren()) do
+                    if bot:IsA("Model") and onGround(bot) then
+                        local nid = bot:GetAttribute("Nid")
+                        local root = bot:FindFirstChild("HumanoidRootPart") or bot.PrimaryPart
+                        if nid and root and downed(bot) and tick() - (HF.looted[nid] or 0) > 1.2 then
+                            HF.looted[nid] = tick()
+                            pcall(function() remote:FireServer("loot", nid, root.Position) end)
+                            any = true
+                        end
+                    end
+                end
+                if any then
+                    pcall(function()
+                        for _, g in ipairs(Workspace:GetDescendants()) do
+                            if g:IsA("BillboardGui") then g.Enabled = false end
+                        end
+                    end)
+                    if HF.active and not farmBusy() then
+                        task.wait(0.08)
+                        pcall(function()
+                            VIM:SendKeyEvent(true, Enum.KeyCode.E, false, game)
+                            task.wait(0.04)
+                            VIM:SendKeyEvent(false, Enum.KeyCode.E, false, game)
+                        end)
+                    end
+                end
+            end
+            task.wait(0.2)
+        end
+    end)
+
+    -- Loop 2: Aim Lock หัวบอท (เฉพาะที่ไม่มีกำแพงบัง)
+    table.insert(HF.conns, RunService.RenderStepped:Connect(function()
+        local folder = hoodFolder()
+        if Unloaded or not folder or not HF.AutoAim or farmBusy() or not holdingGun() then
+            HF.target = nil
+            return
+        end
+        local cam = Workspace.CurrentCamera
+        local best, shortest = nil, HF.MaxDistance
+        for _, bot in ipairs(folder:GetChildren()) do
+            if bot:IsA("Model") and onGround(bot) and not downed(bot) then
+                local part = bot:FindFirstChild(HF.TargetPart) or bot:FindFirstChild("HumanoidRootPart")
+                if part then
+                    local d = (cam.CFrame.Position - part.Position).Magnitude
+                    if d < shortest and visible(part, bot) then
+                        shortest, best = d, part
+                    end
+                end
+            end
+        end
+        HF.target = best
+        if best then cam.CFrame = CFrame.new(cam.CFrame.Position, best.Position) end
+    end))
+
+    -- Loop 3: Auto Fire (คลิกขวาค้าง + ยิงเมื่อล็อกบอท)
+    task.spawn(function()
+        while HF.alive and not Unloaded do
+            if HF.AutoShoot and HF.active and not farmBusy() and holdingGun() then
+                local vp = Workspace.CurrentCamera.ViewportSize
+                local cx, cy = vp.X / 2, vp.Y / 2
+                if not HF.rightHold then
+                    HF.rightHold = true
+                    VIM:SendMouseButtonEvent(cx, cy, 1, true, game, 1)
+                    task.wait(0.08)
+                end
+                if HF.target then
+                    HF.needReload = true
+                    VIM:SendMouseButtonEvent(cx, cy, 0, true, game, 1)
+                    task.wait(0.04)
+                    VIM:SendMouseButtonEvent(cx, cy, 0, false, game, 1)
+                end
+            else
+                releaseRight()
+            end
+            task.wait(0.08)
+        end
+        releaseRight()
+    end)
+
+    -- Loop 4: Auto Reload
+    task.spawn(function()
+        local idle
+        while HF.alive and not Unloaded do
+            local ammo = getAmmo()
+            if HF.AutoReload and HF.needReload and (not ammo or ammo <= HF.ReloadMaxAmmo) and not HF.target
+                and HF.active and not farmBusy() and holdingGun() and not UserInputService:GetFocusedTextBox() then
+                idle = idle or tick()
+                if tick() - idle >= HF.ReloadDelay then
+                    HF.needReload, idle = false, nil
+                    pcall(function()
+                        VIM:SendKeyEvent(true, HF.ReloadKey, false, game)
+                        task.wait(0.05)
+                        VIM:SendKeyEvent(false, HF.ReloadKey, false, game)
+                    end)
+                end
+            else
+                idle = nil
+            end
+            task.wait(0.1)
+        end
+    end)
+
+    HF.shutdown = function()
+        HF.alive = false
+        HF.AutoAim, HF.AutoShoot, HF.AutoLoot, HF.AutoReload = false, false, false, false
+        for _, c in ipairs(HF.conns) do pcall(function() c:Disconnect() end) end
+        releaseRight()
+    end
+
+    CreateCheckbox(AFUI.C2, "Aim Lock หัวบอท (AUTO AIM)", HF.AutoAim, function(v) HF.AutoAim = v end)
+    CreateCheckbox(AFUI.C2, "Wall Check (ไม่ล็อคบอทหลังกำแพง)", HF.WallCheck, function(v) HF.WallCheck = v end)
+    CreateCheckbox(AFUI.C2, "Auto Fire (คลิกขวาค้าง+ยิงเมื่อล็อก)", HF.AutoShoot, function(v)
+        HF.AutoShoot = v
+        if not v then releaseRight() end
+    end)
+    CreateCheckbox(AFUI.C2, "Auto Loot (เก็บเงินบอทที่ล้ม)", HF.AutoLoot, function(v) HF.AutoLoot = v end)
+    CreateCheckbox(AFUI.C2, "Auto Reload (รีโหลดเมื่อไม่มีบอท)", HF.AutoReload, function(v) HF.AutoReload = v end)
+    CreateSlider(AFUI.C2, "Aim Max Distance", 50, 1000, HF.MaxDistance, " studs", function(v) HF.MaxDistance = v end)
+    CreateSlider(AFUI.C2, "Reload เมื่อกระสุน ≤", 1, 60, HF.ReloadMaxAmmo, "", function(v) HF.ReloadMaxAmmo = v end)
+    local note = Instance.new("TextLabel")
+    note.Parent = AFUI.C2
+    note.Size = UDim2.new(1, 0, 0, 42)
+    note.BackgroundTransparency = 1
+    note.TextColor3 = Color3.fromRGB(160, 220, 190)
+    note.Font = Enum.Font.Gotham
+    note.TextSize = 10
+    note.TextWrapped = true
+    note.TextXAlignment = Enum.TextXAlignment.Left
+    note.Text = "ฟังก์ชันชุดนี้ใช้กับ NPC ใน workspace.HoodLocal / HoodNPC.Remote (ถ้าเกมไม่มีโฟลเดอร์นี้ = ไม่ทำอะไร) | หยุดชั่วคราวเองตอน Auto Farm Bot เปิด | Anti-AFK เปิดตลอด"
+end
+
+-- [v42] จับกล่องเช็คของปุ่มฟามไว้ = กด Alt แล้วอัปเดตสีกล่องให้ตรงกันด้วย (ไม่ต้องเปิด UI มาดูเอง)
+do -- [v47] ครอบช่วงนี้เพื่อคืน local register (กันลิมิต local 200 ตัว: "Out of local registers")
+local farmBoxBtn
+do
+    local want = "Auto Farm Bot (ฟามบอทอัตโนมัติ)"
+    for _, f in pairs(AFUI.C1:GetChildren()) do
+        if f:IsA("Frame") then
+            local lbl = f:FindFirstChildWhichIsA("TextLabel")
+            if lbl and lbl.Text == want then
+                farmBoxBtn = f:FindFirstChildWhichIsA("TextButton")
+                break
+            end
+        end
+    end
+end
+local function syncFarmBox()
+    if not farmBoxBtn then return end
+    farmBoxBtn.BackgroundColor3 = Settings.AutoFarmBot and Theme.Accent or Theme.ElementBg
+    farmBoxBtn.UIStroke.Color = Settings.AutoFarmBot and Theme.Accent or Theme.Outline
+end
+
+-- [v42] กด ALT = เริ่ม/หยุดฟามบอททันที (แทนวิธีเดิม "เปิดปุ่มฟาม + กด Toggle UI ย่อจอถึงเริ่ม" ตามที่ผู้เล่นสั่ง)
+-- กด Alt ปุ๊บ = เตรียมฟาม (เปิด Silent Aim + เช็คบอท ปิดระบบยิงอื่นชั่วคราว) และเริ่มทำงานเลย ไม่ต้องย่อ UI
+-- กด Alt ซ้ำ = หยุดฟาม ปล่อยปุ่มที่ค้าง คืนค่าฟังก์ชั่นเดิมทุกตัว | กด Alt ค้างไป Alt+Tab สลับหน้าต่าง = ปลอดภัยตามปกติ
+-- (อินพุตของฟามเป็นอินพุตเอนจินของเกมล้วนๆ = ไม่มีปุ่มหลุดไปโดนแอปอื่นแม้สลับหน้าต่าง)
+AFarm.altGuard = 0
+AFarm.altConn = UserInputService.InputBegan:Connect(function(input, gpe)
+    if Unloaded or gpe then return end
+    if input.KeyCode ~= Enum.KeyCode.LeftAlt and input.KeyCode ~= Enum.KeyCode.RightAlt then return end
+    local now = tick()
+    if (now - AFarm.altGuard) < 0.25 then return end -- กันกดรัวซ้ำ
+    AFarm.altGuard = now
+    Settings.AutoFarmBot = not Settings.AutoFarmBot
+    AFarm.enabled = Settings.AutoFarmBot
+    if Settings.AutoFarmBot then
+        AFarm.start()
+        AFarm.noteAt = 0
+    else
+        AFarm.stop()
+    end
+    syncFarmBox()
+    SaveConfig()
+end)
+end -- [v47] จบบล็อกคืน local register
+
+-- [v40][v42] ลูปฟามบอท (พื้นหลัง): กด Alt เริ่ม > หาบอทใน FoV > เล็งค้าง+ยิงรัว > บอทตายกด E รัวๆ เก็บของ > วนใหม่
+task.spawn(function()
+    while not Unloaded do
+        task.wait(0.03)
+        local ok = pcall(AFarm.step)
+        if not ok then
+            -- พังจุดไหน = ปล่อยปุ่มที่ค้างทุกอย่างแล้วพัก 1 วิ (กันลูป error รัวๆ จนไม่ได้ปล่อยปุ่มคืนเกม)
+            pcall(function() AFarm.releaseButtons() end)
+            AFarm.active = false
+            task.wait(1)
+        end
+    end
+end)
+
+-- [v40] หัวใจของฟาม: ทำงานรอบละ 0.03 วิ ตามสถานะ (idle/shoot/loot)
+function AFarm.step()
+    if Unloaded or not AFarm.enabled then return end
+    local now = tick()
+
+    -- [v42] เริ่มฟามด้วยปุ่ม Alt ได้ทันที ไม่ต้องย่อ UI ก่อนแล้ว (เดิมต้องกด Toggle UI ย่อจอถึงเริ่ม = ต้นตอที่ฟามนิ่งไม่ทำงาน)
+    -- จุดเดียวที่ยังพักให้เอง: หน้าต่าง UI ทับ "จุดคลิกกลางจอ" (จุดเดียวกับวง FoV ที่ฟามใช้คลิก)
+    -- = คลิกของฟามจะไปโดนปุ่ม UI ของเราเอง จึงพักไว้ก่อนเฉพาะเมื่อทับจริงๆ (ลาก UI ไปมุมอื่น หรือย่อเก็บ = ทำงานต่อเองทันที)
+    -- (อินพุตของฟามเป็นอินพุตเอนจินในเกมล้วนๆ = พับจอ/สลับแอปไม่มีปุ่มหลุดออกนอกเกม จึงไม่ต้องพักตามโฟกัสจออีก)
+    local uiCoversCenter = false
+    if MainFrame ~= nil and MainFrame.Visible then
+        pcall(function()
+            local vp = Camera.ViewportSize
+            local cx, cy = vp.X / 2, vp.Y / 2
+            local ap, as = MainFrame.AbsolutePosition, MainFrame.AbsoluteSize
+            uiCoversCenter = (cx >= ap.X and cx <= ap.X + as.X and cy >= ap.Y and cy <= ap.Y + as.Y)
+        end)
+    end
+    if uiCoversCenter then
+        if AFarm.active then
+            AFarm.releaseButtons()
+            AFarm.active = false
+            AFarm.phase = "idle"
+        end
+        if AFarm.note and (now - AFarm.noteAt) > 0.25 then
+            AFarm.noteAt = now
+            AFarm.note.Text = "สถานะ: เปิดฟามอยู่ (กด Alt ปิด) = UI ทับจุดยิงกลางจอ ฟามพักก่อน — ลาก UI ไปมุมอื่น หรือกด Toggle UI ย่อ = ทำงานต่อเองทันที"
+        end
+        return
+    end
+    if not AFarm.active then
+        AFarm.active = true
+        aimCachePart, aimCacheChar, aimCacheTime = nil, nil, 0 -- เคลียร์แคชเป้าคนจากก่อนเริ่มฟาม
+        AFarm.lootNext = 0
+    end
+
+    -- จังหวะเก็บของ: บอทตายแล้ว = หันหน้าเข้าศพ รอป้าย "กด [E] เพื่อปล้น" ขึ้น (เหมือนในรูป) แล้วกดเก็บทันที [v41]
+    if AFarm.phase == "loot" then
+        local lootPos
+        pcall(function()
+            if AFarm.lootChar and typeof(AFarm.lootChar) == "Instance" and AFarm.lootChar.Parent then
+                local lp = AFarm.lootChar:FindFirstChild("HumanoidRootPart")
+                    or AFarm.lootChar:FindFirstChildWhichIsA("BasePart")
+                if lp then lootPos = lp.Position end
+            end
+        end)
+        if not lootPos then
+            -- [v41] ศพหายไปกลางทาง (เกมลบ/เก็บเสร็จ) = ข้ามไปหาบอทใหม่ทันที ไม่กด E ในความว่าง
+            AFarm.releaseButtons()
+            AFarm.lootLeft = 0
+            AFarm.phase = "idle"
+            AFarm.lootNext = now + 0.3
+            return
+        end
+        -- [v41] หันหน้าเข้าหาศพทุกรอบ = เกมขึ้นป้ายปล้นเฉพาะตอนตัวละครหันหน้าใส่ (ตามที่ผู้เล่นสั่ง)
+        -- [v43] ล็อคกล้องเข้าศพด้วย = ผู้เล่นเห็นจังหวะเก็บชัดๆ เหมือนล็อคเป้า
+        AFarm.face(lootPos)
+        AFarm.lockCam(lootPos)
+        -- [v42] ศพยังไกลเกินระยะป้าย = เดินเข้าใกล้เองแบบคนเดินจริง (Humanoid:MoveTo ผ่านเกม ไม่ฉีดปุ่มใดๆ)
+        -- เดินไปพร้อมกด E รัวๆ ไปด้วยเลย (ต่างจากเดิมที่รอถึงระยะค่อยเริ่มกด) = ป้ายขึ้นปุ๊บโดนทันที
+        pcall(function()
+            local prompt = AFarm.findPrompt()
+            if prompt and prompt.Enabled then
+                local pp = prompt.Parent
+                local ppPos = (pp and pp:IsA("BasePart")) and pp.Position or lootPos
+                local myChar = LocalPlayer.Character
+                local myRoot = myChar and myChar:FindFirstChild("HumanoidRootPart")
+                local myPos = (myRoot and myRoot.Position) or Camera.CFrame.Position
+                local range = math.max(prompt.MaxActivationDistance, 6)
+                local d = (Vector3.new(ppPos.X, myPos.Y, ppPos.Z) - myPos).Magnitude
+                if d > range and now < AFarm.walkTill then
+                    local hum = myChar and myChar:FindFirstChildOfClass("Humanoid")
+                    if hum and hum.Health > 0 and not hum.Sit then
+                        hum:MoveTo(Vector3.new(ppPos.X, myPos.Y, ppPos.Z)) -- เดินเข้าหาศพจนป้ายขึ้น
+                    end
+                end
+            end
+        end)
+        -- [v42] กันค้างรวม: จังหวะเก็บยาวเกิน 12 วิ (ศพเกมไม่ให้เก็บ/ป้ายพัง) = ยอมวนกลับไปหาบอทใหม่
+        if (now - AFarm.lootSince) > 12 then
+            AFarm.releaseButtons()
+            AFarm.lootLeft = 0
+            AFarm.phase = "idle"
+            AFarm.lootNext = now + 0.3
+            return
+        end
+        -- [v42] กด E "รัวๆ ตลอดเวลา" ตามที่ผู้เล่นสั่ง: แตะ E ทุก ~0.12 วิ ไม่รอป้ายก่อน
+        -- (กด E ตอนป้ายยังไม่ขึ้นไม่มีโทษ = เกมเพิกเฉย ป้ายขึ้นปุ๊บโดนทันที | ต่างจากเดิมที่รอป้ายแล้วกดห่างๆ 0.3 วิ
+        --  = ป้ายไม่ขึ้นฟามก็นิ่ง ดูเหมือนไม่ยอมกด E เลย)
+        if not AFarm.eDown then
+            if now >= AFarm.lootNext then
+                AFarm.pressE(true)
+                AFarm.eDown = true
+                AFarm.eUpAt = now + 0.05
+                -- [v43] ออโต้รับเงิน (พอมีเงินขึ้นไห้กดรับ): ทุกจังหวะกด E = ส่ง "ค่ากดรับเงินของเกม" คู่กันเสมอ
+                -- (Remotes.ConfirmFX "EDrink" + ศพ/กล่องเงินรอบศพ/nil instance ตามโค้ด Cobalt ที่ผู้เล่นจับมาให้)
+                -- = เงินขึ้นปุ๊บ สคริปต์กดรับแทนผู้เล่นทันที แม้ป้าย E ยังไม่ขึ้นก็ยิงค่ารับไปก่อนไม่มีโทษ
+                if now >= (AFarm.moneyNext or 0) then
+                    AFarm.moneyNext = now + 0.15
+                    AFarm.confirmMoney(lootPos)
+                end
+            end
+        elseif now >= AFarm.eUpAt then
+            AFarm.pressE(false)
+            AFarm.eDown = false
+            AFarm.lootLeft = AFarm.lootLeft - 1
+            if AFarm.lootLeft <= 0 then
+                AFarm.phase = "idle"
+                AFarm.lootNext = now + 0.5 -- เก็บครบรอบ = พักแวบเดียวแล้ววนกลับไปหาบอทใหม่
+            else
+                AFarm.lootNext = now + 0.12 -- จังหวะรัว [v42] (เดิม 0.3 = กดห่าง ผู้เล่นเห็นเป็นกดนิ่งๆ)
+            end
+        end
+        if AFarm.note and (now - AFarm.noteAt) > 0.25 then
+            AFarm.noteAt = now
+            AFarm.note.Text = "สถานะ: บอทตายแล้ว = ล็อคศพ (กล้อง+หันหน้า) + กด [E] รัวๆ + ส่งค่ารับเงินอัตโนมัติ (ConfirmFX) ตลอดจนได้ (ศพไกล = เดินเข้าใกล้เอง) (เหลืออีก " .. math.max(AFarm.lootLeft, 0) .. " ครั้ง)"
+        end
+        return
+    end
+
+    -- ถือบอทเป้าปัจจุบันไว้ยิงจนตายก่อน (ตามที่ผู้เล่นสั่ง: ยิงบอทจนตาย = กด E แล้วค่อยหาตัวใหม่)
+    local char, part
+    if AFarm.targetChar and typeof(AFarm.targetChar) == "Instance" and AFarm.targetChar.Parent then
+        local hum = AFarm.targetChar:FindFirstChildOfClass("Humanoid")
+        if hum and hum.Health > 0 and AFarm.targetChar:GetAttribute("Downed") ~= true then
+            char = AFarm.targetChar
+            part = AFarm.targetPart
+            if not (part and part.Parent) then
+                local cands = GetAimCandidates(char, nil)
+                part = cands[1] -- ส่วนที่เล็งหาย (รีสปอร์น/ถูกลบ) = เลือกส่วนใหม่ของบอทตัวเดิม
+            end
+            AFarm.targetPart = part
+        end
+    end
+    if not char then
+        char, part = AFarm.findTarget()
+        AFarm.targetChar = char
+        AFarm.targetPart = part
+        AFarm.snap = nil -- บอทใหม่ = เริ่มจังหวะกระสุน (watchdog) ใหม่
+        AFarm.sawAmmoOnce = false
+        AFarm.lastDropAt = now
+        AFarm.approachAt = now -- [v43] ล็อคบอทใหม่ = เริ่มจับเวลาเดินเข้าหาใหม่ด้วย
+    end
+    if not char then
+        -- ไม่มีบอทเลย (ทั้งวง FoV และรัศมีล็อค) = ปล่อยเล็ง/ยิง รอบอทเกิดใหม่แล้วล็อคทันที
+        AFarm.releaseButtons()
+        AFarm.phase = "idle"
+        if AFarm.note and (now - AFarm.noteAt) > 0.25 then
+            AFarm.noteAt = now
+            AFarm.note.Text = "สถานะ: ฟามทำงานอยู่ = ยังไม่มีบอท (" .. #BotAim.list .. " บอทในแมพ) = บอทเกิดในรัศมีล็อค " .. math.floor(Settings.FarmLockRange or 300) .. " studs เมื่อไร = ล็อคทันที"
+        end
+        return
+    end
+
+    -- บอทตายแล้ว (HP หมด/ล้ม/หายไปจากแมพ) = ปล่อยเล็ง ไปจังหวะกด E เก็บของ 5 ครั้ง
+    local dead = false
+    pcall(function()
+        local hum = char:FindFirstChildOfClass("Humanoid")
+        dead = (char.Parent == nil) or (hum == nil) or (hum.Health <= 0) or (char:GetAttribute("Downed") == true)
+    end)
+    if dead then
+        AFarm.lootChar = char
+        AFarm.releaseButtons()
+        AFarm.phase = "loot"
+        AFarm.lootSince = now     -- [v41] เริ่มนับเวลาจังหวะเก็บ (กันค้างรวมสุด 12 วิ [v42])
+        AFarm.walkTill = now + 8  -- [v41] เดินเข้าหาศพได้สุด 8 วิ (ศพไกล = เดินเข้าใกล้ก่อนให้ป้ายขึ้น)
+        AFarm.lootLeft = 8        -- [v42] กด E รัวๆ (เดิม 5 ครั้งห่างๆ = ป้ายขึ้นช้าอาจไม่ครบ)
+        AFarm.lootNext = now + 0.15
+        AFarm.targetChar = nil
+        AFarm.targetPart = nil
+        return
+    end
+
+    -- [v41] หันหน้าตัวละครเข้าหาบอทตัวที่กำลังยิง (ตามที่ผู้เล่นสั่ง: ยิงตัวไหน = หันหน้าไปหาตัวนั้น)
+    -- = บอทตายปุ๊บ ศพอยู่ตรงหน้า ป้าย "กด [E] เพื่อปล้น" ขึ้นเองทันที กดเก็บได้เลย
+    -- [v43] + ล็อคกล้องเข้าบอทที่ยิงอยู่ทุกรอบ = aim bot ล็อคเป้า (บอทเกิด/วิ่งไปไหน กล้องหันตามเอง)
+    if part and part.Parent then AFarm.face(part.Position) end
+    if part and part.Parent then AFarm.lockCam(part.Position) end
+
+    -- [v43] จับเวลา "เห็นบอทจริง" ล่าสุด = ยังเห็นอยู่เสมอ (หรือปิดวอเช็คไว้) = รีเซ็ตจับเวลาเดินเข้าหา
+    -- กันบอทที่ยิงไปแล้วแพลงหลบหลังกำแพงแวบเดียว โดนนับเวลาเดินเกินแล้วข้ามทิ้งโดยใช่เหตุ
+    local seenNow = false
+    if part and part.Parent then
+        if (not Settings.VisibleCheck) or IsVisible(part.Position) then seenNow = true end
+    end
+    if seenNow then AFarm.approachAt = now end
+
+    -- [v43] เล็งล็อคแบบบอทเกิดปุ๊บล็อคทันที: บอทที่ล็อคยัง "มองไม่เห็นจริง" (กำแพงบัง/เพิ่งหันไป)
+    -- = งดคลิกยิงกันเปลืองกระสุน + เดินเข้าหาบอทเองแบบคนเดิน (Humanoid:MoveTo ผ่านเกม = ไม่ฉีดปุ่มใดๆ)
+    -- พอเห็นตัวจริง = ต่อคิวยิงปกติทันที (คลิกขวาเล็งค้าง + ยิงรัวตาม RF Rate เหมือนเดิมทุกอย่าง)
+    -- เดินเข้าหานานเกิน 10 วิไม่ถึง = บอทนี้อยู่หลังกำแพงทึบ/เกมไม่ให้ทางผ่าน = พักตัวนี้ 4 วิ ไปล็อคตัวอื่นก่อน
+    if Settings.VisibleCheck and not seenNow and part and part.Parent then
+        AFarm.releaseButtons()
+        if (now - AFarm.approachAt) > 10 then
+            AFarm.skipChar = char
+            AFarm.skipUntil = now + 4
+            AFarm.targetChar = nil
+            AFarm.targetPart = nil
+            AFarm.phase = "idle"
+            return
+        end
+        pcall(function()
+            local myChar = LocalPlayer.Character
+            local myRoot = myChar and myChar:FindFirstChild("HumanoidRootPart")
+            local hum = myChar and myChar:FindFirstChildOfClass("Humanoid")
+            if myRoot and hum and hum.Health > 0 and not hum.Sit and not Settings.SpinBot then
+                hum:MoveTo(Vector3.new(part.Position.X, myRoot.Position.Y, part.Position.Z)) -- เดินเข้าหาบอทจนเห็นตัวจริง
+            end
+        end)
+        if AFarm.note and (now - AFarm.noteAt) > 0.25 then
+            AFarm.noteAt = now
+            AFarm.note.Text = "สถานะ: ล็อคบอทแล้ว (" .. math.floor((part.Position - Camera.CFrame.Position).Magnitude) .. " studs) = กำลังหมุนกล้อง + เดินเข้าหาจนเห็นตัวจริง ค่อยคลิกขวาเล็ง + ยิง (ไม่ยิงทะลุกำแพง)"
+        end
+        return
+    end
+
+    if not AFarm.fallbackRemote then
+        -- กดคลิกขวา (เล็ง) ค้าง ผ่านอินพุตเอนจินของเกมเท่านั้น (VirtualInputManager ของโรบล็อก = ปุ่มอยู่ในเกมล้วนๆ)
+        -- ผู้เล่นกดคลิกขวาเองอยู่ = ใช้ของผู้เล่น ไม่กดซ้ำทับ (ระบบเจ้าของปุ่ม v24 เดิม)
+        if AFarm.aimDown and aimHeldOwner ~= "farm" then AFarm.aimDown = false end -- โดนปล่อยไป (พับจอ/ระบบอื่น) = รู้ตัวแล้วกดใหม่
+        if not AFarm.aimDown and not rmbReal and aimHeldOwner == nil then
+            if AFarm.vimMouse(1, true) then
+                AFarm.aimDown = true
+                aimHeldOwner = "farm"
+                lastSynthAimChange = now
+                AFarm.aimPressedAt = now
+                AFarm.tapNext = now + 0.15 -- หน่วงแตะแรกให้เกมเริ่มเล็งก่อน (นัดแรกไม่ถูกกลืนเงียบ เหมือน v25/v38)
+                AFarm.snap = nil
+                AFarm.tapMiss = 0 -- กดสำเร็จ = เริ่มนับพลาดใหม่
+            else
+                AFarm.tapMiss = (AFarm.tapMiss or 0) + 1
+                if AFarm.tapMiss >= 3 then
+                    -- ตัวรันไม่มีชั้นอินพุตเอนจิน = ยิงผ่าน Remote ของเกมแทน (ไม่ใช้ mouse2press ฉีดออกนอกเกมเด็ดขาด)
+                    AFarm.fallbackRemote = true
+                end
+            end
+        end
+        -- ยืนยันสถานะเล็งฝั่งเซิร์ฟเวอร์คู่กับคลิกขวาจริง (ชั้นที่ใช้ได้ผลจริงใน URBEN ตั้งแต่ v32)
+        if AFarm.aimDown and not rmbReal and not AFarm.ownAim then
+            if remoteFire.sendAimFlag(true) then AFarm.ownAim = true end
+        end
+        if AFarm.aimDown and AFarm.ownAim and not rmbReal and (now - remoteFire.aimSentAt) > 1.5 then
+            remoteFire.sendAimFlag(true) -- กันเกมปลดเล็งเงียบๆ (รีโหลด/เปลี่ยนปืน) = ยืนยันซ้ำเหมือน Aura v38
+        end
+
+        -- Watchdog แบบ Aura v38: กดยิงอยู่แต่ไม่เห็นกระสุนลดเกิน 1.2 วิ = เกมปลดเล็งเงียบๆ = ปล่อยเล็งกดใหม่ให้สด
+        if AFarm.aimDown then
+            if AFarm.snap == nil then
+                AFarm.snap = {}
+                pcall(function()
+                    local cands = collectAmmoCandidates()
+                    for i = 1, #cands do
+                        local ok, v = pcall(function() return cands[i].ref[cands[i].key] end)
+                        if ok and type(v) == "number" then
+                            AFarm.snap[#AFarm.snap + 1] = { ref = cands[i].ref, key = cands[i].key, prev = v }
+                        end
+                    end
+                end)
+                AFarm.lastDropAt = now
+                AFarm.capAt = now
+            else
+                local anyAmmo, ammoReadable = false, false
+                for i = 1, #AFarm.snap do
+                    local a = AFarm.snap[i]
+                    local ok, v = pcall(function() return a.ref[a.key] end)
+                    if ok and type(v) == "number" then
+                        ammoReadable = true
+                        if v < a.prev then AFarm.lastDropAt = now end -- กระสุนลด = ยิงออกจริง
+                        a.prev = v
+                        if v > 0 then
+                            anyAmmo = true
+                            AFarm.sawAmmoOnce = true
+                        end
+                    end
+                end
+                if not ammoReadable and (now - AFarm.capAt) > 2 then
+                    -- อ่านค่ากระสุนจากช่องที่จับไว้ไม่ได้เลยนาน 2 วิ (รีสปอร์น/เปลี่ยนปืน ช่องเก่าหาย) = จับช่องกระสุนใหม่ กันฟามค้างเงียบ
+                    AFarm.snap = nil
+                    return
+                end
+                if ammoReadable and not anyAmmo and AFarm.sawAmmoOnce then
+                    -- แม็กว่าง = หยุดแตะรอรีโหลดเอง (คลิกขวาค้างต่อ รีโหลดเสร็จยิงต่อเอง)
+                    if AFarm.lmbDown then
+                        AFarm.vimMouse(0, false)
+                        AFarm.lmbDown = false
+                        lastSynthFireChange = now
+                    end
+                    AFarm.tapNext = now + 0.5
+                    return
+                end
+                if AFarm.sawAmmoOnce and AFarm.lmbDown and (now - AFarm.lastDropAt) > 1.2 and (now - AFarm.aimPressedAt) > 1.4 then
+                    AFarm.releaseButtons()
+                    AFarm.tapNext = now + 0.2
+                    return
+                end
+            end
+        end
+
+        -- [v42] เฝ้าตอบสนองของชั้นอินพุต: กดเล็งค้างแล้วไม่เคยเห็นกระสุนลดเลย ครบ 2.5 วิ
+        -- = ชั้นอินพุตนี้เงียบ (บางตัวรันรับคำสั่ง VIM แต่ไม่ส่งต่อจริง) = ปล่อยปุ่มที่ค้างแล้วกดเล็งใหม่ให้สด
+        -- พลาดซ้ำ 2 รอบ = เปลี่ยนไปใช้ชั้น VirtualUser ของโรบล็อกเองอัตโนมัติ (แก้อาการ "ไม่ยอมคลิกขวาค้าง" ถึงต้นตอ)
+        -- พอเห็นกระสุนลดครั้งแรก = เกมยิงจริงแล้ว = หยุดเฝ้า (ใช้ watchdog จังหวะกระสุนเดิมแทน)
+        if AFarm.aimDown and not AFarm.sawAmmoOnce and (now - AFarm.aimPressedAt) > 2.5 then
+            AFarm.stallCount = (AFarm.stallCount or 0) + 1
+            if AFarm.stallCount >= 2 then AFarm.vimDead = true end
+            AFarm.releaseButtons()
+            AFarm.tapNext = now + 0.25
+            return
+        end
+
+        -- แตะคลิกซ้าย (ยิง) ตามอัตราสไลเดอร์ RF Rate ผ่านอินพุตเอนจิน = เกมยิงเองจริง (มีเสียงปืน/มีดาเมจ/กระสุนจริงลด)
+        if not AFarm.lmbDown then
+            if now >= AFarm.tapNext then
+                if AFarm.vimMouse(0, true) then
+                    AFarm.lmbDown = true
+                    AFarm.tapStartAt = now
+                    AFarm.tapMiss = 0 -- กดสำเร็จ = เริ่มนับพลาดใหม่
+                    lastSynthFireChange = now
+                    lastShotTime = now
+                else
+                    AFarm.tapMiss = (AFarm.tapMiss or 0) + 1
+                    if AFarm.tapMiss >= 3 then AFarm.fallbackRemote = true end
+                    AFarm.tapNext = now + 0.25
+                end
+            end
+        elseif (now - AFarm.tapStartAt) >= 0.03 then
+            AFarm.vimMouse(0, false)
+            AFarm.lmbDown = false
+            lastSynthFireChange = now
+            local rate = math.max(Settings.RapidFireRate or 60, 1)
+            if rate > 100 then rate = 100 end -- เพดานเดียวกับสไลเดอร์ (กันค่า config แก้มือเกินเพดาน)
+            AFarm.tapNext = now + 1 / rate
+        end
+    else
+        -- ยิงผ่าน Remote ของเกม (ตัวรันไม่มี VirtualInputManager): Remotes.Fire 13 ค่าตามตัวอย่างจริง + AimFlag(true) ค้าง
+        -- = เกมยิงเองทุกค่า ไม่มีการสั่งกด/จำลองปุ่มใดๆ เลย (ตามกติกา v29) กระสุนยังเข้าบอทผ่าน Silent Aim (บอทเท่านั้นระหว่างฟาม)
+        remoteFire.ensureRemotes()
+        if remoteFire.fireRemote ~= nil then
+            if not AFarm.ownAim and not rmbReal then
+                if remoteFire.sendAimFlag(true) then AFarm.ownAim = true end
+            end
+            if now >= AFarm.tapNext then
+                local rate = math.max(Settings.RapidFireRate or 60, 1)
+                if rate > 100 then rate = 100 end
+                local hit = nil
+                pcall(function() if part and part.Parent then hit = part.Position end end)
+                if hit and remoteFire.fireShot(hit) then
+                    AFarm.tapNext = now + 1 / rate
+                else
+                    AFarm.tapNext = now + 0.25
+                end
+            end
+        end
+    end
+
+    if AFarm.note and (now - AFarm.noteAt) > 0.25 then
+        AFarm.noteAt = now
+        AFarm.note.Text = "สถานะ: ล็อคบอท + กำลังยิง (" .. (AFarm.fallbackRemote and "ผ่าน Remote ของเกม" or "คลิกขวาเล็งค้าง + ยิงรัว") .. ") กล้อง+หน้าตัวหันเข้าบอทเอง | บอทตาย = กด [E] รัวๆ + ส่งค่ารับเงิน (ConfirmFX) อัตโนมัติ แล้ววนหาบอทใหม่ทันที"
+    end
+end
 
 -- [v25] โหมดยิงของ Gun Aura: AUTO = ปืนยิงเองอัตโนมัติ | MANUAL = กดยิงเอง (กระสุนยังหลอกเข้าเป้า 360° เหมือนเดิม)
 CreateSectionLabel(CombatCol2, "Gun Aura Mode [v25]")
+do -- [v47] ครอบช่วงนี้เพื่อคืน local register (กันลิมิต local 200 ตัว: "Out of local registers")
 local AuraModeBtn
 AuraModeBtn = CreateButton(CombatCol2, Settings.GunAuraAutoFire and "Aura Fire: AUTO (ปืนยิงเอง)" or "Aura Fire: MANUAL (กดยิงเอง)", function()
     Settings.GunAuraAutoFire = not Settings.GunAuraAutoFire
     AuraModeBtn.Text = Settings.GunAuraAutoFire and "Aura Fire: AUTO (ปืนยิงเอง)" or "Aura Fire: MANUAL (กดยิงเอง)"
     SaveConfig()
 end)
+end -- [v47] จบบล็อกคืน local register
 do
     local AuraModeNote = Instance.new("TextLabel")
     AuraModeNote.Parent = CombatCol2
@@ -3746,6 +5137,7 @@ CreateCheckbox(CombatCol2, "Mag Dump (Tap Fire = Dump All)", Settings.MagDump, f
 CreateButton(CombatCol2, "MAG DUMP NOW (ยิงหมดคลิปทีเดียว)", function()
     pcall(startMagDump)
 end)
+do -- [v47] ครอบช่วงนี้เพื่อคืน local register (กันลิมิต local 200 ตัว: "Out of local registers")
 local DumpNote = Instance.new("TextLabel")
 DumpNote.Parent = CombatCol2
 DumpNote.Size = UDim2.new(1, 0, 0, 44)
@@ -3756,12 +5148,14 @@ DumpNote.TextSize = 10
 DumpNote.TextWrapped = true
 DumpNote.TextXAlignment = Enum.TextXAlignment.Left
 DumpNote.Text = "Mag Dump ON: quick tap fire (press + release fast) = the gun dumps the whole mag by itself. On mobile just press MAG DUMP NOW. Stops when the mag runs dry. Hold fire long = normal shooting (no dump)."
+end -- [v47] จบบล็อกคืน local register
 
 CreateSectionLabel(CombatCol2, "Long Range Fix")
 CreateCheckbox(CombatCol2, "Bullet Prediction", Settings.Prediction, function(v) Settings.Prediction = v end)
 CreateCheckbox(CombatCol2, "Bullet Drop Comp", Settings.BulletDrop, function(v) Settings.BulletDrop = v end)
 CreateSlider(CombatCol2, "Bullet Speed", 100, 3000, Settings.BulletSpeed, " studs/s", function(v) Settings.BulletSpeed = v end)
 
+do -- [v47] ครอบช่วงนี้เพื่อคืน local register (กันลิมิต local 200 ตัว: "Out of local registers")
 local PredNote = Instance.new("TextLabel")
 PredNote.Parent = CombatCol2
 PredNote.Size = UDim2.new(1, 0, 0, 40)
@@ -3772,7 +5166,9 @@ PredNote.TextSize = 10
 PredNote.TextWrapped = true
 PredNote.TextXAlignment = Enum.TextXAlignment.Left
 PredNote.Text = "Bullets going OVER the head? Turn Bullet Drop Comp OFF (most games are hitscan). Bullet Speed is auto-detected from the game config (v8)."
+end -- [v47] จบบล็อกคืน local register
 
+do -- [v47] ครอบช่วงนี้เพื่อคืน local register (กันลิมิต local 200 ตัว: "Out of local registers")
 local PlayerCol1 = CreateColumn(PagePlayer, 5)
 CreateSectionLabel(PlayerCol1, "Exploits")
 CreateCheckbox(PlayerCol1, "Infinite Jump", Settings.InfJump, function(v) Settings.InfJump = v end)
@@ -3835,7 +5231,9 @@ SpinWarning.TextSize = 10
 SpinWarning.TextWrapped = true
 SpinWarning.TextXAlignment = Enum.TextXAlignment.Left
 SpinWarning.Text = "Toggle with Spin Key. HEAD DOWN (รูป2) = the body sinks into the ground the moment you toggle it. Head stays buried under the floor the whole time (only legs/body show) and keeps spinning. Head Depth x0.1 = how deep the head goes under the surface (10 = 1 stud, works live while spinning). [v18] You CAN walk while buried (joystick works) + press Jump to hop over obstacles. Walking follows the real ground (no sinking / no floating). Bullets start from your feet instead of the buried camera = shooting works. Bullet From Feet button = ON/OFF. Very fast spin may trigger desync/kick. [v20] Toggle OFF = you stand up exactly where you walked to (never snapped back to the spot where you sank). A short stand-guard blocks the game from pulling you back; walking away, riding a vehicle or respawning clears it automatically."
+end -- [v47] จบบล็อกคืน local register
 
+do -- [v47] ครอบช่วงนี้เพื่อคืน local register (กันลิมิต local 200 ตัว: "Out of local registers")
 local PlayerCol2 = CreateColumn(PagePlayer, 335)
 CreateSectionLabel(PlayerCol2, "Stamina")
 CreateCheckbox(PlayerCol2, "Infinite Stamina", Settings.InfStamina, function(v)
@@ -3872,7 +5270,9 @@ do
     speedNote.TextXAlignment = Enum.TextXAlignment.Left
     speedNote.Text = "Speed Boost [v38] (แทน Fly Hack): เปิด = เดินเร็วขึ้นทันทีตามค่าสไลเดอร์ Speed (studs/s) เลยระหว่างเล่น ปิด = กลับเป็นความเร็วเดินปกติของเกมเอง (สคริปต์จดค่าปกติไว้ให้เอง ไม่ทิ้งความเร็วค้าง)"
 end
+end -- [v47] จบบล็อกคืน local register
 
+do -- [v47] ครอบช่วงนี้เพื่อคืน local register (กันลิมิต local 200 ตัว: "Out of local registers")
 local VisCol1 = CreateColumn(PageVisuals, 5)
 local VisCol2 = CreateColumn(PageVisuals, 335)
 
@@ -3912,7 +5312,9 @@ CreateSectionLabel(VisCol2, "ESP Settings")
 CreateCheckbox(VisCol2, "Rainbow ESP", Settings.ESP_Rainbow, function(v) Settings.ESP_Rainbow = v end)
 CreateSlider(VisCol2, "Max ESP Dist", 50, 2000, Settings.MaxESPDistance, "m", function(v) Settings.MaxESPDistance = v end)
 CreateSlider(VisCol2, "Rainbow Speed", 1, 10, Settings.RainbowSpeed, "", function(v) Settings.RainbowSpeed = v end)
+end -- [v47] จบบล็อกคืน local register
 
+do -- [v47] ครอบช่วงนี้เพื่อคืน local register (กันลิมิต local 200 ตัว: "Out of local registers")
 local SettingsCol1 = CreateColumn(PageSettings, 5)
 CreateSectionLabel(SettingsCol1, "Socials")
 CreateButton(SettingsCol1, "ลองกดดู", function()
@@ -3931,22 +5333,23 @@ UnloadHubAll = function()
     pcall(function() RunService:UnbindFromRenderStep("VodkaNoRecoil") end)
     pcall(function() RunService:UnbindFromRenderStep("NoRecoilLate") end)
     pcall(function() RunService:UnbindFromRenderStep("VodkaNoRecoilLate2") end)
-    pcall(function() NRFireConn:Disconnect() end)
-    pcall(function() NRFireEndConn:Disconnect() end)
-    pcall(function() NRTouchConn:Disconnect() end)
-    pcall(function() NRSpawnConn:Disconnect() end)
-    pcall(function() NRCamChildConn:Disconnect() end)
+    pcall(function() Conns.NRFireConn:Disconnect() end)
+    pcall(function() Conns.NRFireEndConn:Disconnect() end)
+    pcall(function() Conns.NRTouchConn:Disconnect() end)
+    pcall(function() Conns.NRSpawnConn:Disconnect() end)
+    pcall(function() Conns.NRCamChildConn:Disconnect() end)
     pcall(function() if appFocus.leaveConn then appFocus.leaveConn:Disconnect() end end) -- [v25]
     pcall(function() if appFocus.backConn then appFocus.backConn:Disconnect() end end) -- [v25]
     pcall(function() if appFocus.realConn then appFocus.realConn:Disconnect() end end) -- [v27]
     pcall(function() if appFocus.realConn2 then appFocus.realConn2:Disconnect() end end) -- [v27]
     pcall(function() if appFocus.watchConn then appFocus.watchConn:Disconnect() end end) -- [v27]
-    pcall(function() StaminaLoopConn:Disconnect() end)
-    pcall(function() StaminaSpawnConn:Disconnect() end)
+    pcall(function() Conns.StaminaLoopConn:Disconnect() end)
+    pcall(function() Conns.StaminaSpawnConn:Disconnect() end)
     pcall(clearStaminaConns)
     pcall(function() RunService:UnbindFromRenderStep("VodkaSpin") end)
-    pcall(function() KeyConn:Disconnect() end)
-    pcall(function() SpinJumpConn:Disconnect() end) -- [v18]
+    pcall(function() Conns.KeyConn:Disconnect() end)
+    pcall(function() if AFUI.HF and AFUI.HF.shutdown then AFUI.HF.shutdown() end end) -- [v44] ปิดชุดฟังก์ชัน v12
+    pcall(function() Conns.SpinJumpConn:Disconnect() end) -- [v18]
     pcall(function() if speedState.shutdown then speedState.shutdown() end end) -- [v38] ปิด Speed Boost คืนความเร็วเดินปกติให้เกม
     pcall(function()
         local c = LocalPlayer.Character
@@ -3992,26 +5395,33 @@ UnloadHubAll = function()
             pcall(function() if h then h:ChangeState(Enum.HumanoidStateType.GettingUp) end end)
         end
     end)
-    pcall(function() AutoShootConn:Disconnect() end)
-    pcall(function() MagDumpConn:Disconnect() end)
-    pcall(function() RapidFireConn:Disconnect() end)
+    pcall(function() Conns.AutoShootConn:Disconnect() end)
+    pcall(function() Conns.MagDumpConn:Disconnect() end)
+    pcall(function() Conns.RapidFireConn:Disconnect() end)
     pcall(function() if remoteFire.auraConn then remoteFire.auraConn:Disconnect() end end) -- [v37] ถอดลูปยิง Remote ของ Gun Aura
     pcall(function() if fireDown then SetFire(false) end end) -- [v24] ปล่อยปุ่มยิงที่ Auto Shoot/Gun Aura กดค้างไว้ก่อนยันท์ (เดิมปล่อยเฉพาะของ Rapid Fire)
     auraFire.tapDown = false -- [v24] เคลียร์สถานะแตะของ Aura
     pcall(remoteFire.auraReleaseAim) -- [v38] ปล่อยคลิกขวา/คลิกซ้ายที่ Aura กดค้าง + คืนสถานะเล็งฝั่งเซิร์ฟเวอร์ ก่อนปิดตัว
+    pcall(function() if AFarm.stop then AFarm.stop() end end) -- [v40] ปิดฟามบอท ปล่อยคลิกขวา/คลิกซ้าย/E ที่ค้าง + คืนค่าฟังก์ชั่นเดิมทุกตัว
+    pcall(function() if AFarm.altConn then AFarm.altConn:Disconnect() end end) -- [v42] ถอดปุ่ม Alt ของฟามบอทด้วย
     pcall(rfStopTap) -- [v10] ปล่อยปุ่มยิงที่ Rapid Fire กดค้างไว้
     pcall(ReleaseAimIfVirtual) -- [v15][v24] ปล่อยคลิกขวาที่สคริปต์กดเล็งให้ (ไม่ระบุเจ้าของ = บังคับปล่อยทุกเจ้าของ)
     pcall(restoreFireDelays) -- [v14] คืนค่าคูลดาวน์/ดีเลย์ปืนที่เคลียร์ไว้ทั้งหมด ก่อนปิดตัว
     pcall(function() if remoteFire.lmbConn then remoteFire.lmbConn:Disconnect() end end) -- [v32] ถอด event คลิกยิงของ No Aim
+    pcall(function() if remoteFire.noAimEndConn then remoteFire.noAimEndConn:Disconnect() end end) -- [v45] ถอด event ปล่อยคลิกของ No Aim
+    pcall(function() if remoteFire.noAimConn then remoteFire.noAimConn:Disconnect() end end) -- [v45] ถอดลูปยิงต่อเนื่องของ No Aim
+    remoteFire.noAimHeld = false
     pcall(remoteFire.shutdown) -- [v32] คืนสถานะเล็ง/ยิงฝั่งเซิร์ฟเวอร์ให้เกมปกติ ก่อนปิดตัว
-    pcall(function() DumpBeganConn:Disconnect() end)
-    pcall(function() DumpEndedConn:Disconnect() end)
-    pcall(function() ESPConn:Disconnect() end)
-    pcall(function() BGConn:Disconnect() end)
-    pcall(function() JumpConn:Disconnect() end)
-    pcall(function() AddedConn:Disconnect() end)
-    pcall(function() RemovingConn:Disconnect() end)
+    pcall(function() Conns.DumpBeganConn:Disconnect() end)
+    pcall(function() Conns.DumpEndedConn:Disconnect() end)
+    pcall(function() Conns.ESPConn:Disconnect() end)
+    pcall(function() Conns.BGConn:Disconnect() end)
+    pcall(function() Conns.JumpConn:Disconnect() end)
+    pcall(function() Conns.AddedConn:Disconnect() end)
+    pcall(function() Conns.RemovingConn:Disconnect() end)
     pcall(function() FOVCircle:Remove() end)
+    pcall(function() AimLine:Remove() end) -- [v39] เก็บเส้นเล็ง + วงทาบหัวตอนยันท์
+    pcall(function() AimLock:Remove() end)
     for _, data in pairs(espCache) do
         for _, l in pairs(data.Box) do pcall(function() l:Remove() end) end
         for _, l in pairs(data.Skeleton) do pcall(function() l:Remove() end) end
@@ -4035,19 +5445,56 @@ CreateButton(SettingsCol1, "Unload Hub", function()
     pcall(UnloadHubAll)
 end)
 pcall(function() getgenv().VodkaHubUnloadAll = UnloadHubAll end) -- [v11] จดไว้ให้รอบรันถัดไปปิดตัวนี้ก่อนเริ่ม
+end -- [v47] จบบล็อกคืน local register
 
 -- ===== RENDER LOOP =====
 FOVCircle = Drawing.new("Circle")
 FOVCircle.Thickness = 1; FOVCircle.Filled = false; FOVCircle.Transparency = 0.5; FOVCircle.NumSides = 64
+-- [v39] เส้นเล็งจากวง FoV ไปที่หัวเป้า + วงเล็กทาบหัวเป้า (ขึ้นเฉพาะตัวที่จะยิงตัวเดียว)
+AimLine = Drawing.new("Line")
+AimLine.Thickness = 1.5; AimLine.Transparency = 1; AimLine.Visible = false
+AimLock = Drawing.new("Circle")
+AimLock.Thickness = 1.5; AimLock.Filled = false; AimLock.Transparency = 1; AimLock.NumSides = 24; AimLock.Radius = 9; AimLock.Visible = false
+do -- [v47] ครอบช่วงนี้เพื่อคืน local register (กันลิมิต local 200 ตัว: "Out of local registers")
 local espTick = 0 -- [v7 PERF] นับเฟรมสำหรับ throttle ESP ที่ ~30Hz
 
-ESPConn = RunService.RenderStepped:Connect(function()
+Conns.ESPConn = RunService.RenderStepped:Connect(function()
     if Unloaded then return end
 
     -- [v7 PERF] วง FOV อัปเดตทุกเฟรม (ต้องนุ่ม) ก่อน แล้วค่อยตัดสินใจว่าจะวาด ESP จริงไหม
     FOVCircle.Position = GetFOVCenter()
     FOVCircle.Radius = Settings.FOV
     FOVCircle.Visible = Settings.SilentAim or Settings.AutoShoot
+
+    -- [v39] เส้นเล็ง: จากขอบวง FoV ไปที่หัวเป้าที่ระบบจะยิง (ขึ้นแค่ "ตัวที่จะยิง" ตัวเดียว)
+    -- + วงเล็กทาบที่หัวเป้า = เห็นชัดว่ากระสุนจะเข้าตรงไหน | เป้าหลุดจอ/หลุด FOV/ปิด Silent Aim = เส้นหายเอง
+    local showAimLine = false
+    if Settings.SilentAim and ClientHitboxes then
+        local targetPos = GetClosestTarget()
+        local aimPart = aimCachePart
+        if targetPos and aimPart and aimPart.Parent then
+            local sp, onScreen = Camera:WorldToViewportPoint(aimPart.Position)
+            if onScreen then
+                local fovCenter = GetFOVCenter()
+                local headP = Vector2.new(sp.X, sp.Y)
+                local dir = headP - fovCenter
+                if dir.Magnitude > 1 then
+                    AimLine.From = fovCenter + dir.Unit * Settings.FOV
+                    AimLine.To = headP
+                    AimLine.Color = Theme.Accent
+                    AimLine.Visible = true
+                    AimLock.Position = headP
+                    AimLock.Color = Theme.Accent
+                    AimLock.Visible = true
+                    showAimLine = true
+                end
+            end
+        end
+    end
+    if not showAimLine then
+        AimLine.Visible = false
+        AimLock.Visible = false
+    end
 
     -- [v7 PERF] ESP ปิด = จบทันที ไม่วนคู่แข่งเปล่าๆ ทุกเฟรม
     -- (เดิมแม้ปิด ESP ก็ยังวนซ่อน drawing ทุกตัวของทุกคนทุกเฟรม = เปลือง FPS เปล่าๆ)
@@ -4168,3 +5615,4 @@ ESPConn = RunService.RenderStepped:Connect(function()
         end
     end
 end)
+end -- [v47] จบบล็อกคืน local register
