@@ -1,4 +1,4 @@
-  local Players = game:GetService("Players")
+local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
@@ -49,6 +49,14 @@ local Settings = {
 	SpoofMode = "Rotate",
 }
 local TEAM_CHECK = false
+
+-- Aimbot (ลากกล้องเข้าหาเป้าแบบสมูท)
+local AIMBOT_ENABLED = false
+local AIMBOT_SMOOTHNESS = 0.6     -- 0 = ล็อกทันที, 0.95 = ช้า/นุ่มมาก
+local AIMBOT_ACTIVATION = "RMB"   -- "RMB" = กดค้างคลิกขวา, "Always" = ทำงานตลอด
+local aimbotKeyDown = false
+local aimbotEngaged = false      -- true ขณะที่ Aimbot กำลังล็อกเป้า
+local AIMBOT_REDIRECT_BULLET = true  -- ให้กระสุนพุ่งเข้าเป้าที่ล็อกอยู่ด้วย
 
 local AUTO_SHOOT_ENABLED = false
 local HOLD_GRACE = 0.12
@@ -399,7 +407,7 @@ local rayBusy = false
 
 task.spawn(function()
 	while true do
-		if Settings.Enabled or AUTO_SHOOT_ENABLED then
+		if Settings.Enabled or AUTO_SHOOT_ENABLED or AIMBOT_ENABLED then
 			rayBusy = true
 			targetCache = GetClosestTarget()
 			rayBusy = false
@@ -503,6 +511,13 @@ UserInputService.InputEnded:Connect(function(input)
 	end
 end)
 
+UserInputService.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton2 then aimbotKeyDown = true end
+end)
+UserInputService.InputEnded:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton2 then aimbotKeyDown = false end
+end)
+
 -- ==========================================
 -- Hook
 -- ==========================================
@@ -511,17 +526,27 @@ local oldNamecall, oldIndex
 if hookmetamethod and newcclosure and getnamecallmethod and checkcaller then
 	oldNamecall = hookmetamethod(game, "__namecall", newcclosure(function(self, ...)
 		local method = getnamecallmethod()
-		if Settings.Enabled and not rayBusy and not checkcaller() and self == Workspace and method == "Raycast" then
-			local args = {...}
-			local origin, direction = args[1], args[2]
-			if typeof(origin) == "Vector3" and typeof(direction) == "Vector3" then
-				local target = targetCache
-				if target then
-					args[2] = (target.Position - origin).Unit * direction.Magnitude
-					return oldNamecall(self, unpack(args))
+		local silent = Settings.Enabled
+		local aimLock = AIMBOT_REDIRECT_BULLET and aimbotEngaged
+		if (silent or aimLock) and not rayBusy and not checkcaller() and self == Workspace then
+			local target = targetCache
+			if target and target.Parent then
+				if method == "Raycast" then
+					local args = {...}
+					local origin, direction = args[1], args[2]
+					if typeof(origin) == "Vector3" and typeof(direction) == "Vector3" then
+						args[2] = (target.Position - origin).Unit * direction.Magnitude
+						return oldNamecall(self, unpack(args))
+					end
+				elseif method == "FindPartOnRay" or method == "FindPartOnRayWithIgnoreList" or method == "FindPartOnRayWithWhitelist" then
+					local args = {...}
+					local ray = args[1]
+					if typeof(ray) == "Ray" then
+						args[1] = Ray.new(ray.Origin, (target.Position - ray.Origin).Unit * ray.Direction.Magnitude)
+						return oldNamecall(self, unpack(args))
+					end
 				end
 			end
-			return oldNamecall(self, ...)
 		end
 		return oldNamecall(self, ...)
 	end))
@@ -579,6 +604,23 @@ RunService.RenderStepped:Connect(function(dt)
 		end
 	else
 		spoofCF = nil
+	end
+
+	-- Aimbot: หมุนกล้องเข้าหาเป้าแบบสมูท (ไม่ทำงานซ้อนกับโหมดหันกล้องของ Auto Shoot)
+	if AIMBOT_ENABLED and cam and not (holdingSynth and activeTarget and Settings.SpoofMode == "Rotate") then
+		local active = (AIMBOT_ACTIVATION == "Always") or aimbotKeyDown
+		local target = targetCache
+		aimbotEngaged = (active and target and target.Parent) and true or false
+		if aimbotEngaged then
+			local look = CFrame.lookAt(cam.CFrame.Position, target.Position)
+			if not spoofCF then spoofCF = look end  -- สคริปต์เกมที่อ่านทิศกล้องตอนยิงจะได้ทิศตรงเป้า
+			-- ปรับตามเฟรมเรต: ค่า smoothness เท่าเดิมไม่ว่า FPS เท่าไร
+			local s = math.clamp(AIMBOT_SMOOTHNESS, 0, 0.98)
+			local alpha = 1 - s ^ (math.clamp(dt, 0, 0.1) * 60)
+			cam.CFrame = cam.CFrame:Lerp(look, alpha)
+		end
+	else
+		aimbotEngaged = false
 	end
 end)
 
@@ -984,6 +1026,13 @@ local tMisc   = makeTab("Misc", "⚙", "Misc", "การเคลื่อน�
 local tConfig = makeTab("Config", "☰", "Config", "บันทึก/โหลดการตั้งค่า")
 selectTab(1)
 
+addToggle(tCombat, "Aimbot (ลากกล้องเข้าหาเป้า)", AIMBOT_ENABLED, function(v) AIMBOT_ENABLED = v end, "aimbot")
+addSlider(tCombat, "ความสมูท Aimbot (0 = ทันที)", 0, 0.95, AIMBOT_SMOOTHNESS, 2, "", function(v) AIMBOT_SMOOTHNESS = v end, "aimbotSmooth")
+addToggle(tCombat, "กระสุนพุ่งเข้าเป้าที่ Aimbot ล็อก", AIMBOT_REDIRECT_BULLET, function(v) AIMBOT_REDIRECT_BULLET = v end, "aimbotBullet")
+addCycle(tCombat, "Aimbot ทำงานเมื่อ", {
+	{label = "กดค้างคลิกขวา", value = "RMB"},
+	{label = "ตลอดเวลา", value = "Always"},
+}, AIMBOT_ACTIVATION, function(v) AIMBOT_ACTIVATION = v end, "aimbotActivation")
 addToggle(tCombat, "Silent Aim", Settings.Enabled, function(v) Settings.Enabled = v end, "silentAim")
 addCycle(tCombat, "โหมดเล็ง", {
 	{label = "360 องศา", value = "360"},
