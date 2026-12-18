@@ -613,7 +613,6 @@ RunService.RenderStepped:Connect(function(dt)
 		aimbotEngaged = (active and target and target.Parent) and true or false
 		if aimbotEngaged then
 			local look = CFrame.lookAt(cam.CFrame.Position, target.Position)
-			if not spoofCF then spoofCF = look end  -- สคริปต์เกมที่อ่านทิศกล้องตอนยิงจะได้ทิศตรงเป้า
 			-- ปรับตามเฟรมเรต: ค่า smoothness เท่าเดิมไม่ว่า FPS เท่าไร
 			local s = math.clamp(AIMBOT_SMOOTHNESS, 0, 0.98)
 			local alpha = 1 - s ^ (math.clamp(dt, 0, 0.1) * 60)
