@@ -1,4 +1,5 @@
 -- Saimai (ตั้งปุ่มลัดได้ในหน้า UI, End หรือ Unload = เลิกใช้)
+if not game:IsLoaded() then game.Loaded:Wait() end -- ตอนรันเองหลังย้ายเซิฟ รอเกมโหลดก่อน
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UIS = game:GetService("UserInputService")
@@ -8,6 +9,27 @@ local pg = Players.LocalPlayer:WaitForChild("PlayerGui")
 local env = (getgenv and getgenv()) or _G
 if env.SaimaiUnload then env.SaimaiUnload() end -- รันซ้ำ = ปิดตัวเก่าก่อน
 if env.SaimaiEspUnload then env.SaimaiEspUnload() end -- ปิดสคริปต์ ESP แบบแยกไฟล์ (ถ้ารันค้างอยู่)
+
+-- ===== รันเองใหม่หลัง rejoin / ย้ายเซิฟ =====
+local SCRIPT_FILE = "saimaiv1.lua" -- ต้องวางไฟล์นี้ไว้ในโฟลเดอร์ workspace ของตัวรัน
+local REJOIN_FLAG = "saimai_rejoin.txt" -- "off" = กด Unload แล้ว ไม่ต้องรันเอง
+do
+	local queue = queue_on_teleport or queueonteleport or (syn and syn.queue_on_teleport)
+		or (fluxus and fluxus.queue_on_teleport)
+	if not (queue and writefile and readfile and isfile) then
+		warn("[Saimai] ตัวรันนี้ไม่รองรับการรันเองหลังย้ายเซิฟ ให้ใส่ไฟล์ในโฟลเดอร์ autoexec แทน")
+	elseif not isfile(SCRIPT_FILE) then
+		warn("[Saimai] ไม่เจอ " .. SCRIPT_FILE .. " ในโฟลเดอร์ workspace จะไม่รันเองหลังย้ายเซิฟ")
+	else
+		writefile(REJOIN_FLAG, "on")
+		if not env.SaimaiQueued then -- ตั้งคิวครั้งเดียวต่อเซิฟ
+			env.SaimaiQueued = true
+			queue(string.format(
+				'if isfile("%s") and readfile("%s") == "on" then loadstring(readfile("%s"))() end',
+				REJOIN_FLAG, REJOIN_FLAG, SCRIPT_FILE))
+		end
+	end
+end
 
 -- แยกฟังก์ชันตามแมพ
 local ONLY_JOIN = game.PlaceId == 94073499984480 -- มีแค่ลงเซิฟ Saimai Roleplay
@@ -191,6 +213,7 @@ local espCleanup -- กำหนดในส่วน ESP ด้านล่า�
 
 local function unload()
 	enabled, scooping = false, false
+	if writefile then pcall(writefile, REJOIN_FLAG, "off") end
 	if espCleanup then espCleanup() end
 	for _, c in ipairs(conns) do c:Disconnect() end
 	table.clear(conns)
@@ -341,6 +364,20 @@ local joinBtn, setJoin, joinLabel = check(joinBox, 120, "")
 local policeBtn, setPolice, policeLabel = check(joinBox, 146, "เลือกตามตำรวจอัตโนมัติ")
 policeLabel.TextSize = 12
 local autoPolice = not NO_JOIN
+
+-- จำห้องที่เลือกไว้ จะได้ไม่หายตอนรันใหม่หลัง rejoin
+local JOIN_FILE = "saimai_join.json"
+pcall(function()
+	local d = game:GetService("HttpService"):JSONDecode(readfile(JOIN_FILE))
+	table.clear(rooms)
+	for _, n in ipairs(d.rooms) do rooms[n] = true end
+	autoPolice = not NO_JOIN and d.police == true
+end)
+local function saveJoin()
+	pcall(function()
+		writefile(JOIN_FILE, game:GetService("HttpService"):JSONEncode({rooms = roomList(), police = autoPolice}))
+	end)
+end
 setPolice(autoPolice)
 local refreshBtn, setRefresh, refreshLabel = check(joinBox, 172, "รีเฟรชห้องทุก 2 วิ")
 local autoRefresh = ONLY_JOIN -- มีเฉพาะแมพลงเซิฟ
@@ -463,6 +500,7 @@ for i, b in ipairs(roomBtns) do
 		setPolice(false)
 		nextTry, tries = 0, 0
 		showJoin()
+		saveJoin()
 	end))
 end
 
@@ -607,6 +645,7 @@ end
 table.insert(conns, policeBtn.MouseButton1Click:Connect(function()
 	autoPolice = not autoPolice
 	setPolice(autoPolice)
+	saveJoin()
 end))
 
 task.spawn(function()
@@ -785,10 +824,11 @@ do
 			local left = spot.readyAt and math.ceil(spot.readyAt - workspace:GetServerTimeNow()) or 0
 			if left > 0 then
 				table.insert(lines, string.format("คูลดาว %02d:%02d", left // 60, left % 60))
-				color = Color3.fromRGB(255, 80, 80)
+				-- เหลือต่ำกว่า 40 วิ = เหลือง, มากกว่านั้น = แดง
+				color = left < 40 and Color3.fromRGB(255, 255, 0) or Color3.fromRGB(255, 80, 80)
 			elseif busy then
 				table.insert(lines, "มีคนกำลังจก")
-				color = Color3.fromRGB(255, 200, 60)
+				color = Color3.fromRGB(255, 130, 0) -- ส้ม
 			elseif loaded then
 				table.insert(lines, "พร้อมจก")
 				color = Color3.fromRGB(80, 255, 80)
@@ -844,7 +884,7 @@ do
 	end
 
 	-- ===== กล่องตั้งค่าในแท็บ ESP =====
-	local espBox = group(2, 0, "ESP", "จุดจกสายไฟ / จกปูน", 214)
+	local espBox = group(2, 0, "ESP", "จุดจกสายไฟ / จกปูน", 244)
 	esp.box = espBox
 	local onBtn, setOn = check(espBox, 56, "เปิด ESP")
 	local nameBtn, setName = check(espBox, 82, "ชื่อ")
@@ -877,6 +917,28 @@ do
 		esp.range = math.clamp(math.round(value), MIN_RANGE, MAX_RANGE)
 		esp.show()
 	end
+
+	-- ปุ่มเดียว: กดครั้งแรกปิดทุกฟังก์ชันในหมวด ESP กดอีกครั้งเปิดคืนเฉพาะที่ถูกปิดไป
+	local offBtn = box("TextButton", espBox, 6, 212, 198, 21, "ปิด ESP ทั้งหมด")
+	local closed = nil -- ค่าก่อนกดปิด
+	local function anyOn() return esp.on or esp.name or esp.dist or esp.cd end
+	local showEsp = esp.show
+	function esp.show() -- อัปเดตข้อความปุ่มให้ตรงกับสถานะด้วย
+		showEsp()
+		offBtn.Text = (closed and not anyOn()) and "เปิด ESP ที่ปิดไว้" or "ปิด ESP ทั้งหมด"
+	end
+	function esp.off()
+		if ONLY_JOIN then return end
+		if anyOn() then
+			closed = {on = esp.on, name = esp.name, dist = esp.dist, cd = esp.cd}
+			esp.on, esp.name, esp.dist, esp.cd = false, false, false, false
+		elseif closed then
+			for field, value in pairs(closed) do esp[field] = value end
+			closed = nil
+		end
+		esp.show()
+	end
+	table.insert(conns, offBtn.MouseButton1Click:Connect(esp.off))
 
 	function esp.flip()
 		if ONLY_JOIN then return end
@@ -951,6 +1013,7 @@ local binds = {
 	{id = "scoop", name = "Auto จกปูน", button = keyBox(autoBox, 82), run = flipScoop},
 	{id = "join", name = "Auto join", button = keyBox(joinBox, 120), run = flipJoin},
 	{id = "esp", name = "ESP", button = keyBox(esp.box, 56), run = esp.flip},
+	{id = "espoff", name = "ปิด/เปิดคืน ESP", button = keyBox(esp.box, 212), run = esp.off},
 }
 local waiting = nil -- ฟังก์ชันที่กำลังรอตั้งปุ่ม
 
@@ -1110,7 +1173,7 @@ do
 		run = function() panel.Visible = not panel.Visible end}
 	table.insert(binds, menu)
 	for _, b in ipairs(binds) do
-		b.hidden = (ONLY_JOIN and (b.id == "space" or b.id == "scoop" or b.id == "esp")) or (NO_JOIN and b.id == "join")
+		b.hidden = (ONLY_JOIN and (b.id == "space" or b.id == "scoop" or b.id == "esp" or b.id == "espoff")) or (NO_JOIN and b.id == "join")
 	end
 	autoBox.Visible = not ONLY_JOIN
 	joinBox.Visible = not NO_JOIN
@@ -1131,6 +1194,43 @@ do
 	table.insert(conns, klToggle.MouseButton1Click:Connect(function() keyList.Visible = not keyList.Visible; personal() end))
 	button(right, 106, "Unload (End)", unload)
 
+	-- ===== อ่านจำนวนตำรวจจากการ์ด "ตำรวจ" ใน SAIMAI MENU (แมพ 92008398898600) =====
+	local policeValue, lastSearch = nil, 0 -- ป้ายตัวเลขของการ์ดตำรวจ
+	local function text(o) -- ข้อความล้วน ตัดแท็กสีและช่องว่างออก
+		if not o:IsA("TextLabel") and not o:IsA("TextButton") then return "" end
+		return (o.Text:gsub("<[^>]->", ""):match("^%s*(.-)%s*$"))
+	end
+	local function findPoliceValue()
+		for _, o in ipairs(pg:GetDescendants()) do
+			if text(o) == "ตำรวจ" and not o:IsDescendantOf(gui) then
+				local card = o.Parent
+				for _ = 1, 3 do -- ไล่ขึ้นหากรอบการ์ดที่มีตัวเลข
+					if not card or card == pg then break end
+					local numbers, other = {}, false
+					for _, d in ipairs(card:GetDescendants()) do
+						local t = text(d)
+						if t == "หมอ" or t == "สภา" then other = true end
+						if t:match("^%d+$") then table.insert(numbers, d) end
+					end
+					if other then break end -- เลยขอบการ์ดตำรวจแล้ว
+					if #numbers == 1 then return numbers[1] end
+					card = card.Parent
+				end
+			end
+		end
+	end
+	local lastCount = nil
+	local function policeCount() -- คืน nil ถ้ายังไม่เคยเจอการ์ด
+		if not (policeValue and policeValue:IsDescendantOf(pg)) and os.clock() - lastSearch >= 2 then
+			lastSearch = os.clock() -- ค้นใหม่ทุก 2 วิ ไม่ให้กิน FPS
+			policeValue = findPoliceValue()
+		end
+		if policeValue and policeValue:IsDescendantOf(pg) then
+			lastCount = tonumber(text(policeValue)) or lastCount
+		end
+		return lastCount
+	end
+
 	showBinds = function()
 		local active = {space = enabled, scoop = scooping, join = joining, esp = esp.on, menu = panel.Visible}
 		local lines = {"Keybinds"}
@@ -1145,8 +1245,13 @@ do
 			end
 			if b ~= menu and key and not b.hidden and (style == "All" or active[b.id]) then
 				local color = active[b.id] and "#50FF50" or "#FF5050" -- เขียว = เปิด, แดง = ปิด
+				if b.id == "espoff" then color = "#FFFFFF" end -- เป็นปุ่มสั่ง ไม่มีสถานะเปิด/ปิด
 				table.insert(lines, '<font color="' .. color .. '">[' .. key.Name .. "] " .. b.name .. "</font>")
 			end
+		end
+		if NO_JOIN then -- บรรทัดล่างสุด: จำนวนตำรวจ
+			local n = policeCount()
+			table.insert(lines, "ตำรวจในเซิฟ: " .. (n and (n .. " คน") or "เปิดเมนูเกม 1 ครั้ง"))
 		end
 		local text = table.concat(lines, "\n")
 		if keyText.Text ~= text then
@@ -1195,6 +1300,7 @@ do
 		table.clear(keys)
 		for id, n in pairs(d.keys or {}) do keys[id] = Enum.KeyCode[n] end
 		showJoin()
+		saveJoin()
 		personal()
 	end
 	button(left, 76, "Create config", function()
