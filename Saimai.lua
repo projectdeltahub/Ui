@@ -1,4 +1,4 @@
--- Saimai Auto SPACE (K = ซ่อน/แสดง UI, End หรือ Unload = เลิกใช้)
+-- Saimai (ตั้งปุ่มลัดได้ในหน้า UI, End หรือ Unload = เลิกใช้)
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UIS = game:GetService("UserInputService")
@@ -7,11 +7,12 @@ local pg = Players.LocalPlayer:WaitForChild("PlayerGui")
 
 local env = (getgenv and getgenv()) or _G
 if env.SaimaiUnload then env.SaimaiUnload() end -- รันซ้ำ = ปิดตัวเก่าก่อน
+if env.SaimaiEspUnload then env.SaimaiEspUnload() end -- ปิดสคริปต์ ESP แบบแยกไฟล์ (ถ้ารันค้างอยู่)
 
 -- แยกฟังก์ชันตามแมพ
 local ONLY_JOIN = game.PlaceId == 94073499984480 -- มีแค่ลงเซิฟ Saimai Roleplay
-local NO_JOIN = game.PlaceId == 92008398898600 -- ไม่มีลงเซิฟ
-local enabled = not ONLY_JOIN
+local NO_JOIN = game.PlaceId == 92008398898600 -- ไม่มีลงเซิฟ และเปิดมาทุกฟังก์ชันปิดไว้
+local enabled = not (ONLY_JOIN or NO_JOIN)
 local scooping = false -- Auto จกปูน
 local LEAD = 0.02 -- กดล่วงหน้า (วินาที) ทำงานเบื้องหลัง: กดช้าไปให้เพิ่ม, กดเร็วไปให้ลด
 local conns = {}
@@ -92,7 +93,7 @@ task.spawn(function()
 	if not ok then warn("[Saimai] โหลดรูปพื้นหลังไม่ได้:", err) end
 end)
 
-local title = box("TextButton", panel, 0, 0, 550, 26, "  Saimai premium")
+local title = box("TextButton", panel, 0, 0, 550, 26, "  Saimai")
 title.AutoButtonColor = false
 title.BackgroundTransparency, title.BorderSizePixel = 1, 0
 title.TextSize = 16
@@ -129,7 +130,7 @@ local function openTab(n)
 		tabs[i].BackgroundTransparency = i == n and 0.8 or 0.35
 	end
 end
-for i, name in ipairs({"Main", "Settings"}) do
+for i, name in ipairs({"Main", "ESP", "Settings"}) do
 	tabs[i] = box("TextButton", panel, 18 + (i - 1) * 84, 35, 82, 23, name)
 	tabs[i].TextSize = 15
 	pages[i] = box("Frame", panel, 18, 66, 514, 510)
@@ -186,8 +187,11 @@ local function flip()
 	status.Text = enabled and "รอวงกลม..." or "หยุดอยู่"
 end
 
+local espCleanup -- กำหนดในส่วน ESP ด้านล่าง
+
 local function unload()
 	enabled, scooping = false, false
+	if espCleanup then espCleanup() end
 	for _, c in ipairs(conns) do c:Disconnect() end
 	table.clear(conns)
 	gui:Destroy()
@@ -683,6 +687,208 @@ task.spawn(function()
 		end
 	end
 end)
+-- ===== ESP: จุดจกสายไฟ / จกปูน =====
+local esp = {on = not (ONLY_JOIN or NO_JOIN), range = 2000}
+esp.name, esp.dist, esp.cd = esp.on, esp.on, esp.on
+
+do
+	local MIN_RANGE, MAX_RANGE = 1, 2000
+	local lp = Players.LocalPlayer
+	local spots = {} -- เก็บตามตำแหน่ง จุดที่ไกลจนหายจากแมพยังนับเวลาต่อได้
+
+	local espGui = Instance.new("ScreenGui") -- แยกจากหน้าต่าง จะได้ไม่โดนธีมเปลี่ยนสี
+	espGui.Name = "SaimaiEsp"
+	espGui.ResetOnSpawn = false
+	if not (gethui and pcall(function() espGui.Parent = gethui() end)) then
+		espGui.Parent = pg
+	end
+
+	local function update(spot)
+		local part = spot.part
+		local loaded = part:IsDescendantOf(workspace)
+		local busy = false
+		if loaded then -- อ่านค่าใหม่เฉพาะตอนจุดนั้นโหลดอยู่
+			local prompt = part:FindFirstChildWhichIsA("ProximityPrompt")
+			spot.action = part:GetAttribute("SaimaiStealAction") or (prompt and prompt.ActionText) or spot.action
+			spot.readyAt = part:GetAttribute("SaimaiStealReadyAt")
+			busy = prompt == nil
+		end
+
+		if not esp.on then
+			spot.board.Enabled = false
+			return
+		end
+
+		local char = lp.Character
+		local root = char and char:FindFirstChild("HumanoidRootPart")
+		local from = root and root.Position or workspace.CurrentCamera.CFrame.Position
+		local dist = math.floor((spot.pos - from).Magnitude)
+
+		local head, lines = {}, {}
+		if esp.name then table.insert(head, spot.action or "จุดจก") end
+		if esp.dist then table.insert(head, "[" .. dist .. "m]") end
+		if #head > 0 then table.insert(lines, table.concat(head, " ")) end
+
+		local color = Color3.new(1, 1, 1)
+		if esp.cd then
+			local left = spot.readyAt and math.ceil(spot.readyAt - workspace:GetServerTimeNow()) or 0
+			if left > 0 then
+				table.insert(lines, string.format("คูลดาว %02d:%02d", left // 60, left % 60))
+				color = Color3.fromRGB(255, 80, 80)
+			elseif busy then
+				table.insert(lines, "มีคนกำลังจก")
+				color = Color3.fromRGB(255, 200, 60)
+			elseif loaded then
+				table.insert(lines, "พร้อมจก")
+				color = Color3.fromRGB(80, 255, 80)
+			else
+				table.insert(lines, "ไกล (ยังไม่รู้สถานะ)")
+				color = Color3.fromRGB(180, 180, 180)
+			end
+		end
+
+		spot.label.Text = table.concat(lines, "\n")
+		spot.label.TextColor3 = color
+		spot.board.Enabled = dist <= esp.range and #lines > 0
+	end
+
+	local function refresh()
+		for _, spot in pairs(spots) do
+			local ok, err = pcall(update, spot)
+			if not ok then warn("[Saimai ESP]", err) end
+		end
+	end
+
+	local function add(part)
+		if not (part:IsA("BasePart") and (part.Name == "CementPromptPart" or part:GetAttribute("SaimaiStealAction"))) then return end
+		local pos = part.Position
+		local key = string.format("%d,%d,%d", math.round(pos.X), math.round(pos.Y), math.round(pos.Z))
+		if spots[key] then
+			spots[key].part = part
+			return
+		end
+
+		local anchor = Instance.new("Attachment")
+		anchor.Name = "SaimaiEspPoint"
+		anchor.Parent = workspace.Terrain
+		anchor.WorldPosition = pos
+
+		local board = Instance.new("BillboardGui")
+		board.Adornee = anchor
+		board.AlwaysOnTop = true
+		board.Size = UDim2.fromOffset(170, 40)
+		board.StudsOffset = Vector3.new(0, 3, 0)
+		board.Enabled = false
+		board.Parent = espGui
+
+		local label = Instance.new("TextLabel")
+		label.Size = UDim2.fromScale(1, 1)
+		label.BackgroundTransparency = 1
+		label.Font = Enum.Font.Code
+		label.TextSize = 14
+		label.TextStrokeTransparency = 0
+		label.Parent = board
+
+		spots[key] = {part = part, pos = pos, anchor = anchor, board = board, label = label}
+	end
+
+	-- ===== กล่องตั้งค่าในแท็บ ESP =====
+	local espBox = group(2, 0, "ESP", "จุดจกสายไฟ / จกปูน", 214)
+	esp.box = espBox
+	local onBtn, setOn = check(espBox, 56, "เปิด ESP")
+	local nameBtn, setName = check(espBox, 82, "ชื่อ")
+	local distBtn, setDist = check(espBox, 108, "ระยะ")
+	local cdBtn, setCd = check(espBox, 134, "คูลดาว")
+	esp.button = onBtn
+
+	local rangeLabel = box("TextLabel", espBox, 6, 162, 160, 20, "ระยะมองเห็น (m)")
+	rangeLabel.BackgroundTransparency, rangeLabel.BorderSizePixel = 1, 0
+	rangeLabel.TextXAlignment = Enum.TextXAlignment.Left
+	local rangeInput = box("TextBox", espBox, 176, 162, 62, 20)
+	rangeInput.ClearTextOnFocus = false
+	rangeInput.TextColor3, rangeInput.Font, rangeInput.TextSize = Color3.new(1, 1, 1), Enum.Font.Code, 13
+	local bar = box("TextButton", espBox, 8, 190, 228, 14)
+	bar.AutoButtonColor = false
+	local fill = box("Frame", bar, 0, 0, 0, 14)
+	fill.BackgroundColor3, fill.BackgroundTransparency, fill.BorderSizePixel = ACCENT, 0, 0
+
+	function esp.show() -- อัปเดตหน้า UI และป้ายบนจอให้ตรงกับค่า
+		setOn(esp.on)
+		setName(esp.name)
+		setDist(esp.dist)
+		setCd(esp.cd)
+		rangeInput.Text = tostring(esp.range)
+		fill.Size = UDim2.new((esp.range - MIN_RANGE) / (MAX_RANGE - MIN_RANGE), 0, 1, 0)
+		refresh()
+	end
+
+	function esp.setRange(value)
+		esp.range = math.clamp(math.round(value), MIN_RANGE, MAX_RANGE)
+		esp.show()
+	end
+
+	function esp.flip()
+		if ONLY_JOIN then return end
+		esp.on = not esp.on
+		-- เปิด ESP ตอนที่ยังไม่ได้เลือกอะไรเลย = เลือกให้ครบ
+		if esp.on and not (esp.name or esp.dist or esp.cd) then
+			esp.name, esp.dist, esp.cd = true, true, true
+		end
+		esp.show()
+	end
+
+	table.insert(conns, onBtn.MouseButton1Click:Connect(esp.flip))
+	for field, button in pairs({name = nameBtn, dist = distBtn, cd = cdBtn}) do
+		table.insert(conns, button.MouseButton1Click:Connect(function()
+			esp[field] = not esp[field]
+			esp.show()
+		end))
+	end
+	table.insert(conns, rangeInput.FocusLost:Connect(function()
+		esp.setRange(tonumber(rangeInput.Text) or esp.range)
+	end))
+
+	-- แถบเลื่อนระยะ (เมาส์และจอสัมผัส)
+	local sliding = false
+	local function slideTo(x)
+		local ratio = math.clamp((x - bar.AbsolutePosition.X) / math.max(bar.AbsoluteSize.X, 1), 0, 1)
+		esp.setRange(MIN_RANGE + ratio * (MAX_RANGE - MIN_RANGE))
+	end
+	table.insert(conns, bar.InputBegan:Connect(function(i)
+		if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+			sliding = true
+			slideTo(i.Position.X)
+		end
+	end))
+	table.insert(conns, UIS.InputChanged:Connect(function(i)
+		if sliding and (i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch) then
+			slideTo(i.Position.X)
+		end
+	end))
+	table.insert(conns, UIS.InputEnded:Connect(function(i)
+		if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+			sliding = false
+		end
+	end))
+
+	espCleanup = function()
+		for _, spot in pairs(spots) do spot.anchor:Destroy() end
+		table.clear(spots)
+		espGui:Destroy()
+	end
+
+	for _, o in ipairs(workspace:GetDescendants()) do add(o) end
+	table.insert(conns, workspace.DescendantAdded:Connect(add))
+	esp.show()
+
+	task.spawn(function()
+		while espGui.Parent do
+			refresh()
+			task.wait(0.25)
+		end
+	end)
+end
+
 -- ===== ปุ่มลัดเปิด/ปิดแต่ละฟังก์ชัน =====
 env.SaimaiKeys = env.SaimaiKeys or {space = env.SaimaiKey}
 local keys = env.SaimaiKeys
@@ -693,6 +899,7 @@ local binds = {
 	{id = "space", name = "Auto จกสายไฟ", button = keyBox(autoBox, 56), run = flip},
 	{id = "scoop", name = "Auto จกปูน", button = keyBox(autoBox, 82), run = flipScoop},
 	{id = "join", name = "Auto join", button = keyBox(joinBox, 120), run = flipJoin},
+	{id = "esp", name = "ESP", button = keyBox(esp.box, 56), run = esp.flip},
 }
 local waiting = nil -- ฟังก์ชันที่กำลังรอตั้งปุ่ม
 
@@ -732,7 +939,9 @@ table.insert(conns, UIS.InputBegan:Connect(function(input)
 			waiting.button.Text = "X"
 			return
 		end
-		if key ~= Enum.KeyCode.Escape then
+		if key == Enum.KeyCode.Backspace then
+			keys[waiting.id] = nil -- ล้างปุ่ม กลับเป็น ...
+		elseif key ~= Enum.KeyCode.Escape then
 			for id, used in pairs(keys) do
 				if used == key then keys[id] = nil end -- ปุ่มเดียวใช้ได้ฟังก์ชันเดียว
 			end
@@ -769,8 +978,8 @@ do
 		end
 	end
 	for i, name in ipairs({"Main", "Themeing"}) do
-		subBtns[i] = box("TextButton", pages[2], (i - 1) * 102, 0, 100, 21, name)
-		subs[i] = box("Frame", pages[2], 0, 26, 514, 484)
+		subBtns[i] = box("TextButton", pages[3], (i - 1) * 102, 0, 100, 21, name)
+		subs[i] = box("Frame", pages[3], 0, 26, 514, 484)
 		subs[i].BackgroundTransparency, subs[i].BorderSizePixel = 1, 0
 		table.insert(conns, subBtns[i].MouseButton1Click:Connect(function() openSub(i) end))
 	end
@@ -841,55 +1050,44 @@ do
 		setScoop(scooping)
 		setPolice(autoPolice)
 		showJoin()
+		esp.show()
 	end
 
 	-- Personalization
-	local right = column(1, 254, "Personalization", 230)
-	keys.menu = keys.menu or Enum.KeyCode.K
+	local right = column(1, 254, "Personalization", 134)
 	local menu = {id = "menu", name = "Menu", button = button(right, 24, "", function() end),
 		run = function() panel.Visible = not panel.Visible end}
 	table.insert(binds, menu)
 	for _, b in ipairs(binds) do
-		b.hidden = (ONLY_JOIN and (b.id == "space" or b.id == "scoop")) or (NO_JOIN and b.id == "join")
+		b.hidden = (ONLY_JOIN and (b.id == "space" or b.id == "scoop" or b.id == "esp")) or (NO_JOIN and b.id == "join")
 	end
 	autoBox.Visible = not ONLY_JOIN
 	joinBox.Visible = not NO_JOIN
 	if ONLY_JOIN then joinBox.Position = UDim2.fromOffset(0, 0) end
 
-	local mark = box("TextButton", gui, 10, 250, 200, 24, "Saimai premium")
-	mark.Draggable, mark.Active = true, true
-	mark.BorderColor3 = ACCENT
 	local style = "All"
-	local wmToggle, setWm = check(right, 52, "Watermark")
-	local wmText = input(right, 6, 78, 232, "Watermark text")
-	local klToggle, setKl = check(right, 106, "Keybind list")
+	local klToggle, setKl = check(right, 52, "Keybind list")
 	local styleBtn
 	local function personal()
-		setWm(mark.Visible)
 		setKl(keyList.Visible)
 		styleBtn.Text = "Keybind style: " .. style
 	end
-	styleBtn = button(right, 132, "", function()
+	styleBtn = button(right, 78, "", function()
 		style = style == "All" and "Pressed" or "All"
 		personal()
 	end)
 	personal()
-	table.insert(conns, wmToggle.MouseButton1Click:Connect(function() mark.Visible = not mark.Visible; personal() end))
 	table.insert(conns, klToggle.MouseButton1Click:Connect(function() keyList.Visible = not keyList.Visible; personal() end))
-	table.insert(conns, wmText.FocusLost:Connect(function()
-		mark.Text = wmText.Text ~= "" and wmText.Text or "Saimai premium"
-	end))
-	button(right, 196, "Unload (End)", unload)
+	button(right, 106, "Unload (End)", unload)
 
 	showBinds = function()
-		keys.menu = keys.menu or Enum.KeyCode.K -- กันเปิดเมนูไม่ได้
-		local active = {space = enabled, scoop = scooping, join = joining, menu = panel.Visible}
+		local active = {space = enabled, scoop = scooping, join = joining, esp = esp.on, menu = panel.Visible}
 		local lines = {"Keybinds"}
 		for _, b in ipairs(binds) do
 			local key = keys[b.id]
 			if waiting ~= b then
 				if b == menu then
-					b.button.Text = "Window key: " .. key.Name
+					b.button.Text = "Window key: " .. (key and key.Name or "...")
 				else
 					b.button.Text = key and key.Name:sub(1, 3) or "..."
 				end
@@ -908,7 +1106,7 @@ do
 	end
 	table.insert(conns, menu.button.MouseButton1Click:Connect(function()
 		waiting = menu
-		menu.button.Text = "กดปุ่ม... (Esc ยกเลิก)"
+		menu.button.Text = "กดปุ่ม (Esc ยกเลิก/Bksp ล้าง)"
 	end))
 	task.spawn(function()
 		while gui.Parent do
@@ -924,7 +1122,8 @@ do
 	local function saveConfig(name)
 		local file = path(CFG, name)
 		local data = {police = autoPolice, rooms = roomList(), space = enabled, scoop = scooping, join = joining,
-			watermark = mark.Visible, text = mark.Text, keylist = keyList.Visible, style = style, keys = {}}
+			keylist = keyList.Visible, style = style, keys = {},
+			esp = {on = esp.on, name = esp.name, dist = esp.dist, cd = esp.cd, range = esp.range}}
 		for id, key in pairs(keys) do data.keys[id] = key.Name end
 		writefile(file, Http:JSONEncode(data))
 	end
@@ -937,8 +1136,11 @@ do
 		if d.space ~= enabled then flip() end
 		if d.scoop ~= scooping then flipScoop() end
 		if d.join ~= joining then flipJoin() end
-		mark.Visible, keyList.Visible = d.watermark ~= false, d.keylist ~= false
-		mark.Text, style = d.text or mark.Text, d.style or style
+		keyList.Visible, style = d.keylist ~= false, d.style or style
+		if d.esp then -- config เก่าที่ไม่มี ESP จะไม่เปลี่ยนค่า ESP
+			for _, field in ipairs({"on", "name", "dist", "cd"}) do esp[field] = not ONLY_JOIN and d.esp[field] == true end
+			esp.setRange(tonumber(d.esp.range) or esp.range)
+		end
 		table.clear(keys)
 		for id, n in pairs(d.keys or {}) do keys[id] = Enum.KeyCode[n] end
 		showJoin()
@@ -1013,9 +1215,10 @@ do
 
 	pcall(refresh)
 	pcall(tRefresh)
-	if ONLY_JOIN then -- แมพลงเซิฟ: ไม่แสดง Settings, Keybinds, Watermark
+	if ONLY_JOIN then -- แมพลงเซิฟ: ไม่แสดง ESP, Settings, Keybinds
 		tabs[2].Visible, pages[2].Visible = false, false
-		keyList.Visible, mark.Visible = false, false
+		tabs[3].Visible, pages[3].Visible = false, false
+		keyList.Visible = false
 		openTab(1)
 	end
 end
