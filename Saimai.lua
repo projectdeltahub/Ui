@@ -373,6 +373,7 @@ pcall(function()
 	for _, n in ipairs(d.rooms) do rooms[n] = true end
 	autoPolice = not NO_JOIN and d.police == true
 end)
+if ONLY_JOIN then autoPolice = true end -- แมพลงเซิฟ: รันแล้วเปิดเลือกตามตำรวจเองทุกครั้ง
 local function saveJoin()
 	pcall(function()
 		writefile(JOIN_FILE, game:GetService("HttpService"):JSONEncode({rooms = roomList(), police = autoPolice}))
