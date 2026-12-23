@@ -12,23 +12,8 @@ if env.SaimaiEspUnload then env.SaimaiEspUnload() end -- ปิดสคริ�
 
 -- ===== รันเองใหม่หลัง rejoin / ย้ายเซิฟ =====
 local SCRIPT_FILE = "saimaiv1.lua" -- ต้องวางไฟล์นี้ไว้ในโฟลเดอร์ workspace ของตัวรัน
-local REJOIN_FLAG = "saimai_rejoin.txt" -- "off" = กด Unload แล้ว ไม่ต้องรันเอง
-do
-	local queue = queue_on_teleport or queueonteleport or (syn and syn.queue_on_teleport)
-		or (fluxus and fluxus.queue_on_teleport)
-	if not (queue and writefile and readfile and isfile) then
-		warn("[Saimai] ตัวรันนี้ไม่รองรับการรันเองหลังย้ายเซิฟ ให้ใส่ไฟล์ในโฟลเดอร์ autoexec แทน")
-	elseif not isfile(SCRIPT_FILE) then
-		warn("[Saimai] ไม่เจอ " .. SCRIPT_FILE .. " ในโฟลเดอร์ workspace จะไม่รันเองหลังย้ายเซิฟ")
-	else
-		writefile(REJOIN_FLAG, "on")
-		if not env.SaimaiQueued then -- ตั้งคิวครั้งเดียวต่อเซิฟ
-			env.SaimaiQueued = true
-			queue(string.format(
-				'if isfile("%s") and readfile("%s") == "on" then loadstring(readfile("%s"))() end',
-				REJOIN_FLAG, REJOIN_FLAG, SCRIPT_FILE))
-		end
-	end
+for _, old in ipairs({"saimai_rejoin.txt", "saimai_join.json"}) do -- ลบไฟล์ที่เวอร์ชันเก่าเคยเซฟไว้
+	if isfile and delfile and isfile(old) then pcall(delfile, old) end
 end
 
 -- แยกฟังก์ชันตามแมพ
@@ -111,6 +96,9 @@ task.spawn(function()
 		local file = "saimai_bg.jpg"
 		if not isfile(file) then writefile(file, decode64(BG_DATA)) end
 		picture.Image = getcustomasset(file)
+		pcall(function() game:GetService("ContentProvider"):PreloadAsync({picture}) end)
+		task.wait(2) -- รอรูปโหลดเข้าเกมก่อน แล้วลบไฟล์ชั่วคราวออก
+		if delfile then delfile(file) end
 	end)
 	if not ok then warn("[Saimai] โหลดรูปพื้นหลังไม่ได้:", err) end
 end)
@@ -213,7 +201,6 @@ local espCleanup -- กำหนดในส่วน ESP ด้านล่า�
 
 local function unload()
 	enabled, scooping = false, false
-	if writefile then pcall(writefile, REJOIN_FLAG, "off") end
 	if espCleanup then espCleanup() end
 	for _, c in ipairs(conns) do c:Disconnect() end
 	table.clear(conns)
@@ -365,20 +352,6 @@ local policeBtn, setPolice, policeLabel = check(joinBox, 146, "เลือก�
 policeLabel.TextSize = 12
 local autoPolice = not NO_JOIN
 
--- จำห้องที่เลือกไว้ จะได้ไม่หายตอนรันใหม่หลัง rejoin
-local JOIN_FILE = "saimai_join.json"
-pcall(function()
-	local d = game:GetService("HttpService"):JSONDecode(readfile(JOIN_FILE))
-	table.clear(rooms)
-	for _, n in ipairs(d.rooms) do rooms[n] = true end
-	autoPolice = not NO_JOIN and d.police == true
-end)
-if ONLY_JOIN then autoPolice = true end -- แมพลงเซิฟ: รันแล้วเปิดเลือกตามตำรวจเองทุกครั้ง
-local function saveJoin()
-	pcall(function()
-		writefile(JOIN_FILE, game:GetService("HttpService"):JSONEncode({rooms = roomList(), police = autoPolice}))
-	end)
-end
 setPolice(autoPolice)
 local refreshBtn, setRefresh, refreshLabel = check(joinBox, 172, "รีเฟรชห้องทุก 2 วิ")
 local autoRefresh = ONLY_JOIN -- มีเฉพาะแมพลงเซิฟ
@@ -501,7 +474,6 @@ for i, b in ipairs(roomBtns) do
 		setPolice(false)
 		nextTry, tries = 0, 0
 		showJoin()
-		saveJoin()
 	end))
 end
 
@@ -646,7 +618,6 @@ end
 table.insert(conns, policeBtn.MouseButton1Click:Connect(function()
 	autoPolice = not autoPolice
 	setPolice(autoPolice)
-	saveJoin()
 end))
 
 task.spawn(function()
@@ -659,7 +630,15 @@ task.spawn(function()
 	end
 end)
 
+local queue = queue_on_teleport or queueonteleport or (syn and syn.queue_on_teleport)
+	or (fluxus and fluxus.queue_on_teleport)
+local queued = false
 table.insert(conns, Players.LocalPlayer.OnTeleport:Connect(function()
+	-- รันเองหลังย้ายเซิฟ: ตั้งคิวตอนจะย้ายจริง กด Unload แล้วจะไม่ตั้ง (ไม่ต้องเซฟไฟล์สถานะ)
+	if queue and not queued and isfile and isfile(SCRIPT_FILE) then
+		queued = true
+		queue(string.format('loadstring(readfile("%s"))()', SCRIPT_FILE))
+	end
 	nextTry = os.clock() + 15 -- กำลังย้ายเซิฟ พักการกดไว้ก่อน
 	teleportUntil = nextTry
 end))
@@ -1079,11 +1058,11 @@ end))
 do
 	local Http = game:GetService("HttpService")
 	local ROOT, CFG, THEMES = "saimai", "saimai/configs", "saimai/themes"
-	pcall(function()
-		for _, f in ipairs({ROOT, CFG, THEMES}) do
+	local function ensure(folder) -- สร้างโฟลเดอร์เฉพาะตอนกดเซฟ
+		for _, f in ipairs({ROOT, folder}) do
 			if not isfolder(f) then makefolder(f) end
 		end
-	end)
+	end
 
 	local subs, subBtns = {}, {}
 	local function openSub(n)
@@ -1131,7 +1110,7 @@ do
 		end
 		local function refresh(pick)
 			local names = {}
-			for _, path in ipairs(listfiles(folder)) do
+			for _, path in ipairs(isfolder(folder) and listfiles(folder) or {}) do
 				local n = path:match("([^/\\]+)%.json$")
 				if n then table.insert(names, n) end
 			end
@@ -1282,6 +1261,7 @@ do
 			keylist = keyList.Visible, style = style, keys = {},
 			esp = {on = esp.on, name = esp.name, dist = esp.dist, cd = esp.cd, range = esp.range}}
 		for id, key in pairs(keys) do data.keys[id] = key.Name end
+		ensure(CFG)
 		writefile(file, Http:JSONEncode(data))
 	end
 	local function loadConfig(name)
@@ -1301,7 +1281,6 @@ do
 		table.clear(keys)
 		for id, n in pairs(d.keys or {}) do keys[id] = Enum.KeyCode[n] end
 		showJoin()
-		saveJoin()
 		personal()
 	end
 	button(left, 76, "Create config", function()
@@ -1325,6 +1304,7 @@ do
 		local file, name = path(THEMES, tName.Text ~= "" and tName.Text or tPicked())
 		local data = {}
 		for k, c in pairs(theme) do data[k] = rgb(c) end
+		ensure(THEMES)
 		writefile(file, Http:JSONEncode(data))
 		tRefresh(name)
 	end)
