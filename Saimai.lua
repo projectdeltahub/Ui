@@ -342,7 +342,11 @@ local policeBtn, setPolice, policeLabel = check(joinBox, 146, "เลือก�
 policeLabel.TextSize = 12
 local autoPolice = not NO_JOIN
 setPolice(autoPolice)
-local joinStatus = box("TextLabel", joinBox, 6, 190, 232, 24, "เปิดหน้า RP แล้วติ๊กเริ่ม")
+local refreshBtn, setRefresh, refreshLabel = check(joinBox, 172, "รีเฟรชห้องทุก 2 วิ")
+local autoRefresh = ONLY_JOIN -- มีเฉพาะแมพลงเซิฟ
+setRefresh(autoRefresh)
+refreshBtn.Visible, refreshLabel.Visible = ONLY_JOIN, ONLY_JOIN
+local joinStatus = box("TextLabel", joinBox, 6, 200, 232, 24, "เปิดหน้า RP แล้วติ๊กเริ่ม")
 joinStatus.TextSize = 12
 
 local function showJoin()
@@ -471,6 +475,8 @@ end
 table.insert(conns, joinBtn.MouseButton1Click:Connect(flipJoin))
 
 local scanned = false -- ต้องสแกนตำรวจได้ก่อน ค่อยเริ่มเข้าห้อง
+local refreshing = false -- กำลังสลับหน้า พักการสแกนและการกดเข้าห้อง
+local lastJoinClick, teleportUntil = 0, 0
 
 local function onRP()
 	for _, o in ipairs(pg:GetDescendants()) do
@@ -479,9 +485,9 @@ local function onRP()
 	return false
 end
 
-local function openRP()
+local function openPage(title) -- กดแท็บในหน้าลงเซิฟตามชื่อ คืน true ถ้าเจอ
 	for _, o in ipairs(pg:GetDescendants()) do
-		if plain(o) == "Saimai Roleplay" and not o:IsDescendantOf(gui) and shown(o) then
+		if plain(o) == title and not o:IsDescendantOf(gui) and shown(o) then
 			local p, btn = o, nil
 			while p and p ~= pg and not btn do
 				if p:IsA("GuiButton") then
@@ -497,7 +503,7 @@ local function openRP()
 				for _, name in ipairs({"Activated", "MouseButton1Click", "MouseButton1Down", "MouseButton1Up"}) do
 					if #getconnections(btn[name]) > 0 then
 						firesignal(btn[name])
-						return
+						return true
 					end
 				end
 			end
@@ -506,17 +512,18 @@ local function openRP()
 			local real = pos
 			if screen and not screen.IgnoreGuiInset then real = pos + GuiService:GetGuiInset() end
 			task.spawn(mouseClick, real.X, real.Y, pos)
-			return
+			return true
 		end
 	end
+	return false
 end
 
 table.insert(conns, RunService.Heartbeat:Connect(function()
-	if not joining or os.clock() < nextTry then return end
+	if refreshing or not joining or os.clock() < nextTry then return end
 	nextTry = os.clock() + JOIN_EVERY
 	if not onRP() then -- เกมเปิดมาที่เทรนนิ่ง ให้กดแท็บ Saimai Roleplay ก่อน
 		joinStatus.Text = "กำลังเลือก Saimai Roleplay..."
-		openRP()
+		openPage("Saimai Roleplay")
 		return
 	end
 	if autoPolice and not scanned then
@@ -534,6 +541,7 @@ table.insert(conns, RunService.Heartbeat:Connect(function()
 		if btn then
 			tries += 1
 			joinStatus.Text = "ลองเข้า RP #" .. string.format("%02d", number) .. " ครั้งที่ " .. tries
+			lastJoinClick = os.clock()
 			click(btn, card, number)
 			return
 		end
@@ -603,7 +611,7 @@ end))
 
 task.spawn(function()
 	while gui.Parent do
-		if autoPolice then
+		if autoPolice and not refreshing then
 			local ok, err = pcall(scanPolice)
 			if not ok then warn("[Saimai] สแกนตำรวจ:", err) end
 		end
@@ -613,6 +621,7 @@ end)
 
 table.insert(conns, Players.LocalPlayer.OnTeleport:Connect(function()
 	nextTry = os.clock() + 15 -- กำลังย้ายเซิฟ พักการกดไว้ก่อน
+	teleportUntil = nextTry
 end))
 
 -- ย้ายเซิฟไม่สำเร็จ (เช่น ห้องเต็ม) = วนลองใหม่ต่อ
@@ -621,6 +630,48 @@ table.insert(conns, game:GetService("TeleportService").TeleportInitFailed:Connec
 	nextTry = os.clock() + JOIN_EVERY
 	joinStatus.Text = "เข้าไม่ได้ กำลังลองใหม่..."
 end))
+
+-- ===== รีเฟรชจำนวนคนในห้อง: สลับไปเทรนนิ่งแล้วกลับมา Saimai Roleplay =====
+local REFRESH_EVERY = 2 -- วินาที
+
+table.insert(conns, refreshBtn.MouseButton1Click:Connect(function()
+	autoRefresh = not autoRefresh
+	setRefresh(autoRefresh)
+end))
+
+local function refreshRooms()
+	if openPage("เทรนนิ่ง") then
+		task.wait(0.3)
+		if not gui.Parent then return end
+		openPage("Saimai Roleplay")
+	else -- หาแท็บเทรนนิ่งไม่เจอ ขอข้อมูลห้องจากเกมตรงๆ
+		local remote = game:GetService("ReplicatedStorage"):FindFirstChild("SaimaiRoomRemote")
+		if remote then
+			remote:FireServer("getRooms", {open = true, force = false})
+			remote:FireServer("rpRooms")
+		end
+	end
+	task.wait(0.5) -- รอรายชื่อห้องขึ้นครบก่อนสแกนต่อ
+end
+
+if ONLY_JOIN then
+	task.spawn(function()
+		local nextRefresh = os.clock() + REFRESH_EVERY
+		while gui.Parent do
+			local now = os.clock()
+			if autoRefresh and now >= nextRefresh and now >= teleportUntil
+				and now - lastJoinClick > 0.4 -- ไม่สลับหน้าตอนกำลังกดเข้าห้อง
+				and not UIS:GetFocusedTextBox() and onRP() then
+				nextRefresh = now + REFRESH_EVERY
+				refreshing = true
+				local ok, err = pcall(refreshRooms)
+				refreshing = false
+				if not ok then warn("[Saimai] รีเฟรชห้อง:", err) end
+			end
+			task.wait(0.1)
+		end
+	end)
+end
 
 -- ===== Auto จกปูน =====
 local function flipScoop()
