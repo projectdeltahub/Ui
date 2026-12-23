@@ -12,6 +12,7 @@ if env.SaimaiUnload then env.SaimaiUnload() end -- รันซ้ำ = ปิ�
 local ONLY_JOIN = game.PlaceId == 94073499984480 -- มีแค่ลงเซิฟ Saimai Roleplay
 local NO_JOIN = game.PlaceId == 92008398898600 -- ไม่มีลงเซิฟ
 local enabled = not ONLY_JOIN
+local scooping = false -- Auto จกปูน
 local LEAD = 0.02 -- กดล่วงหน้า (วินาที) ทำงานเบื้องหลัง: กดช้าไปให้เพิ่ม, กดเร็วไปให้ลด
 local conns = {}
 local lastRot, lastSigned, lastPress, dir = nil, nil, 0, 1
@@ -161,12 +162,13 @@ local function check(parent, y, text) -- คลิกได้เฉพาะช
 	return mark, set, label
 end
 
-local autoBox = group(1, 0, "Auto", "จกปูน", 190)
+local autoBox = group(1, 0, "Auto", "จกปูน", 112)
 local joinBox = group(1, 254, "Server", "Saimai Roleplay", 230)
-local toggle, setSpace = check(autoBox, 56, "Auto SPACE")
-local scoopBtn, setScoop = check(autoBox, 82, "Auto จกปูน (E 0.1s)")
+local toggle, setSpace = check(autoBox, 56, "Auto จกสายไฟ")
+local scoopBtn, setScoop = check(autoBox, 82, "Auto จกปูน")
 setSpace(enabled)
-local status = box("TextLabel", autoBox, 6, 154, 232, 24, "รอวงกลม...")
+local status = box("TextLabel", autoBox, 6, 154, 232, 24, "")
+status.Visible = false -- ไม่แสดงข้อความสถานะ
 
 local keyList = box("Frame", gui, 10, 290, 210, 24) -- กล่อง Keybinds
 box("Frame", keyList, 0, 0, 210, 2).BackgroundColor3 = ACCENT
@@ -174,6 +176,7 @@ local keyText = box("TextLabel", keyList, 4, 3, 202, 20, "Keybinds")
 keyText.BackgroundTransparency, keyText.BorderSizePixel = 1, 0
 keyText.TextXAlignment = Enum.TextXAlignment.Left
 keyText.TextYAlignment = Enum.TextYAlignment.Top
+keyText.RichText = true -- ใช้แยกสีแต่ละบรรทัด
 
 
 local function flip()
@@ -184,7 +187,7 @@ local function flip()
 end
 
 local function unload()
-	enabled = false
+	enabled, scooping = false, false
 	for _, c in ipairs(conns) do c:Disconnect() end
 	table.clear(conns)
 	gui:Destroy()
@@ -272,7 +275,7 @@ local function setStatus(text) -- เขียน UI เฉพาะตอนข
 end
 
 table.insert(conns, RunService.Heartbeat:Connect(function(dt)
-	if not enabled then -- ปิดอยู่ = ไม่ทำงานอะไรเลย
+	if not (enabled or scooping) then -- ปิดทั้งคู่ = ไม่ทำงานอะไรเลย
 		lastRot, lastSigned = nil, nil
 		return
 	end
@@ -615,10 +618,7 @@ table.insert(conns, game:GetService("TeleportService").TeleportInitFailed:Connec
 	joinStatus.Text = "เข้าไม่ได้ กำลังลองใหม่..."
 end))
 
--- ===== Auto จกปูน (เปิดแล้วกด E รัวๆ) =====
-local E_EVERY = 0.1 -- เว้นกี่วินาทีต่อการกด E หนึ่งครั้ง
-local scooping = false
-
+-- ===== Auto จกปูน =====
 local function flipScoop()
 	if ONLY_JOIN then return end
 	scooping = not scooping
@@ -626,22 +626,63 @@ local function flipScoop()
 end
 table.insert(conns, scoopBtn.MouseButton1Click:Connect(flipScoop))
 
-task.spawn(function() -- ลูปกด E ทุก 0.1 วินาที จนกว่าจะ Unload
+table.insert(conns, toggle.MouseButton1Click:Connect(flip))
+
+-- ===== กด E: จกสายไฟกดครั้งเดียว, จกปูนกดรัวระหว่างปุ่มขึ้นอยู่ (Space กดต่อให้ในลูปด้านบน) =====
+local PPS = game:GetService("ProximityPromptService")
+
+local E_EVERY = 0.03 -- จกปูน: พักระหว่างกด E แต่ละครั้ง (วินาที) ยิ่งน้อยยิ่งรัว
+local cementPrompts = {} -- ปุ่มจกปูนที่กำลังขึ้นบนจอ
+
+local function dialOpen() -- วงกลมมินิเกมขึ้นอยู่ไหม
+	local game_ = pg:FindFirstChild("SaimaiCementGame")
+	local dial = game_ and game_:FindFirstChild("Dial")
+	return dial ~= nil and shown(dial)
+end
+
+local function tapE()
+	VIM:SendKeyEvent(true, Enum.KeyCode.E, false, game)
+	task.wait()
+	VIM:SendKeyEvent(false, Enum.KeyCode.E, false, game)
+end
+
+table.insert(conns, PPS.PromptShown:Connect(function(prompt)
+	local action = prompt.ActionText
+	if action == "จกปูน" then
+		cementPrompts[prompt] = true -- จำไว้แม้ยังไม่เปิดฟังก์ชัน จะได้เปิดตอนยืนอยู่แล้วได้
+		return
+	end
+	if action ~= "จกสายไฟ" or not enabled then return end
+	task.wait(0.05) -- ให้เกมพร้อมรับปุ่ม
+	if not (enabled and gui.Parent) or dialOpen() or UIS:GetFocusedTextBox() then return end
+	tapE()
+end))
+table.insert(conns, PPS.PromptHidden:Connect(function(prompt)
+	cementPrompts[prompt] = nil
+end))
+
+local function cementReady()
+	if not scooping or dialOpen() or UIS:GetFocusedTextBox() then return false end
+	for prompt in pairs(cementPrompts) do
+		if not prompt:IsDescendantOf(workspace) then
+			cementPrompts[prompt] = nil
+		elseif prompt.Enabled then
+			return true
+		end
+	end
+	return false
+end
+
+task.spawn(function()
 	while gui.Parent do
-		local game_ = pg:FindFirstChild("SaimaiCementGame")
-		local dial = game_ and game_:FindFirstChild("Dial")
-		if scooping and not (dial and shown(dial)) and not UIS:GetFocusedTextBox() then
-			VIM:SendKeyEvent(true, Enum.KeyCode.E, false, game)
-			task.wait(0.03)
-			VIM:SendKeyEvent(false, Enum.KeyCode.E, false, game)
-			task.wait(E_EVERY - 0.03)
-		else
+		if cementReady() then
+			tapE()
 			task.wait(E_EVERY)
+		else
+			task.wait()
 		end
 	end
 end)
-
-table.insert(conns, toggle.MouseButton1Click:Connect(flip))
 -- ===== ปุ่มลัดเปิด/ปิดแต่ละฟังก์ชัน =====
 env.SaimaiKeys = env.SaimaiKeys or {space = env.SaimaiKey}
 local keys = env.SaimaiKeys
@@ -649,8 +690,8 @@ local function keyBox(parent, y)
 	return box("TextButton", parent, 210, y + 2, 29, 17)
 end
 local binds = {
-	{id = "space", name = "Auto SPACE", button = keyBox(autoBox, 56), run = flip},
-	{id = "scoop", name = "Auto E", button = keyBox(autoBox, 82), run = flipScoop},
+	{id = "space", name = "Auto จกสายไฟ", button = keyBox(autoBox, 56), run = flip},
+	{id = "scoop", name = "Auto จกปูน", button = keyBox(autoBox, 82), run = flipScoop},
 	{id = "join", name = "Auto join", button = keyBox(joinBox, 120), run = flipJoin},
 }
 local waiting = nil -- ฟังก์ชันที่กำลังรอตั้งปุ่ม
@@ -854,7 +895,7 @@ do
 				end
 			end
 			if b ~= menu and key and not b.hidden and (style == "All" or active[b.id]) then
-				local color = active[b.id] and "#50ff78" or "#ff5050" -- เปิด = เขียว, ปิด = แดง
+				local color = active[b.id] and "#50FF50" or "#FF5050" -- เขียว = เปิด, แดง = ปิด
 				table.insert(lines, '<font color="' .. color .. '">[' .. key.Name .. "] " .. b.name .. "</font>")
 			end
 		end
@@ -862,7 +903,6 @@ do
 		if keyText.Text ~= text then
 			keyList.Size = UDim2.fromOffset(210, 6 + 18 * #lines)
 			keyText.Size = UDim2.fromOffset(202, 18 * #lines)
-			keyText.RichText = true
 			keyText.Text = text
 		end
 	end
@@ -878,10 +918,9 @@ do
 	end)
 
 	-- Config
-	local left = column(1, 0, "Config", 270)
+	local left = column(1, 0, "Config", 200)
 	local picked, refresh = fileList(left, 24, CFG)
 	local nameBox = input(left, 6, 50, 232, "Config name")
-	local autoLabel
 	local function saveConfig(name)
 		local file = path(CFG, name)
 		local data = {police = autoPolice, rooms = roomList(), space = enabled, scoop = scooping, join = joining,
@@ -914,21 +953,10 @@ do
 	button(left, 100, "Load config", function() loadConfig(picked()) end)
 	button(left, 124, "Overwrite config", function() saveConfig(picked()) end)
 	button(left, 148, "Refresh list", function() refresh(picked()) end)
-	button(left, 172, "Set as autoload", function()
-		local _, name = path(CFG, picked())
-		writefile(ROOT .. "/autoload.txt", name)
-		autoLabel.Text = "autoload: " .. name
-	end)
-	button(left, 196, "Clear autoload", function()
-		if isfile(ROOT .. "/autoload.txt") then delfile(ROOT .. "/autoload.txt") end
-		autoLabel.Text = "autoload: none"
-	end)
-	button(left, 220, "Delete", function()
+	button(left, 172, "Delete", function()
 		delfile((path(CFG, picked())))
 		refresh()
 	end)
-	autoLabel = box("TextLabel", left, 6, 244, 232, 20, "autoload: none")
-
 	-- Theme
 	local tl = column(2, 0, "Config", 150)
 	local tPicked, tRefresh = fileList(tl, 24, THEMES)
@@ -985,15 +1013,6 @@ do
 
 	pcall(refresh)
 	pcall(tRefresh)
-	pcall(function()
-		if isfile(ROOT .. "/autoload.txt") then
-			local name = readfile(ROOT .. "/autoload.txt")
-			loadConfig(name)
-			refresh(name)
-			autoLabel.Text = "autoload: " .. name
-		end
-	end)
-
 	if ONLY_JOIN then -- แมพลงเซิฟ: ไม่แสดง Settings, Keybinds, Watermark
 		tabs[2].Visible, pages[2].Visible = false, false
 		keyList.Visible, mark.Visible = false, false
@@ -1003,3 +1022,31 @@ end
 
 -- แมพลงเซิฟ: เปิด Auto ลงเซิฟให้ทันทีตอนรัน
 if ONLY_JOIN and not joining then flipJoin() end
+
+-- ===== เมนูเปิดอยู่ = ขยับเมาส์ได้ (แม้อยู่มุมมองบุคคลที่หนึ่ง) =====
+do
+	local free = box("TextButton", panel, 0, 0, 0, 0)
+	free.BackgroundTransparency, free.BorderSizePixel = 1, 0
+	free.Modal = true -- ปุ่ม Modal ที่มองเห็นอยู่จะปลดล็อกเมาส์
+
+	local NAME, iconBefore = "SaimaiMouse", nil
+	local function restore()
+		if iconBefore ~= nil then
+			UIS.MouseIconEnabled = iconBefore
+			iconBefore = nil
+		end
+	end
+	pcall(function() RunService:UnbindFromRenderStep(NAME) end)
+	RunService:BindToRenderStep(NAME, Enum.RenderPriority.Last.Value + 1, function()
+		if not gui.Parent then -- Unload แล้ว
+			restore()
+			RunService:UnbindFromRenderStep(NAME)
+		elseif panel.Visible then
+			if iconBefore == nil then iconBefore = UIS.MouseIconEnabled end
+			UIS.MouseBehavior = Enum.MouseBehavior.Default -- เผื่อเกมล็อกเมาส์ซ้ำ
+			UIS.MouseIconEnabled = true
+		else
+			restore()
+		end
+	end)
+end
