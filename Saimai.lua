@@ -706,7 +706,7 @@ table.insert(conns, toggle.MouseButton1Click:Connect(flip))
 -- ===== กด E: ยิงรัวทุกเฟรม ไม่มีการหน่วงคั่น =====
 local PPS = game:GetService("ProximityPromptService")
 
-local E_PER_TICK = 4 -- กด E กี่ครั้งต่อเฟรม ยิ่งมากยิ่งรัว (ถ้าจกค้างให้ลดเหลือ 2-3)
+local E_PER_TICK = 2 -- กด E กี่ครั้งต่อเฟรม ยิ่งมากยิ่งรัว (ถ้าจกค้างให้ลดเหลือ 2-3)
 local cementPrompts, wirePrompts = {}, {} -- ปุ่มที่กำลังขึ้นบนจอ
 
 local function dialOpen() -- วงกลมมินิเกมขึ้นอยู่ไหม
@@ -725,7 +725,9 @@ local function ready(set)
 		if not prompt:IsDescendantOf(workspace) then
 			set[prompt] = nil
 		elseif prompt.Enabled then
-			return true
+			-- เริ่มนับคูลดาวใหม่แล้ว (เหลือเกิน 2 วิ) ไม่ต้องกด
+			local at = prompt.Parent and prompt.Parent:GetAttribute("SaimaiStealReadyAt")
+			if not at or at - workspace:GetServerTimeNow() <= 2 then return true end
 		end
 	end
 	return false
@@ -759,7 +761,8 @@ task.spawn(function()
 			and ((enabled and ready(wirePrompts)) or (scooping and ready(cementPrompts))) then
 			for _ = 1, E_PER_TICK do tapE() end -- ยิงหลายครั้งต่อเฟรม
 		end
-		task.wait()
+		-- มีปุ่มจกขึ้นบนจอ (อยู่ใกล้) ถึงจะวนทุกเฟรม ไม่งั้นพักไว้
+		task.wait((next(cementPrompts) or next(wirePrompts)) and 0 or 0.1)
 	end
 end)
 
@@ -975,6 +978,74 @@ do
 		table.clear(spots)
 		espGui:Destroy()
 	end
+
+	-- ===== จกดักคูลดาว: อยู่ในระยะ + เหลือ 2 วิ = กด E รัวจนมินิเกมขึ้น =====
+	local EARLY = 2 -- เริ่มกดตอนคูลดาวเหลือกี่วิ
+	local DEFAULT_REACH = 10 -- ใช้ตอนยังไม่เคยเห็นระยะจกของจุดนั้น
+	local GRACE = 0.5 -- หมดคูลดาวแล้ว รอปุ่มโหลดได้กี่วิ ก่อนถือว่ามีคนจกอยู่
+
+	local function shouldSpam(spot, from)
+		-- เช็กระยะก่อน จุดที่อยู่ไกลจะไม่ถูกอ่านค่าอะไรต่อเลย
+		if (spot.pos - from).Magnitude > (spot.reach or DEFAULT_REACH) then return false end
+		local part = spot.part
+		if not part:IsDescendantOf(workspace) then return false end
+		local prompt = part:FindFirstChildWhichIsA("ProximityPrompt")
+		if prompt then spot.reach = prompt.MaxActivationDistance end
+		if (part.Position - from).Magnitude > (spot.reach or DEFAULT_REACH) then return false end
+
+		local action = part:GetAttribute("SaimaiStealAction") or (prompt and prompt.ActionText) or spot.action
+		local wire = action == "จกสายไฟ"
+		local cement = not wire and (action == "จกปูน" or part.Name == "CementPromptPart")
+		if not ((enabled and wire) or (scooping and cement)) then return false end
+
+		local readyAt = part:GetAttribute("SaimaiStealReadyAt")
+		if not readyAt then return false end
+		local left = readyAt - workspace:GetServerTimeNow()
+		if left > EARLY then return false end -- ยังไม่ถึงเวลา หรือเริ่มนับใหม่
+		if left <= 0 then
+			if prompt then
+				spot.seenReady = readyAt
+			elseif spot.seenReady == readyAt or left < -GRACE then
+				return false -- มีคนกำลังจก
+			end
+		end
+		return true
+	end
+
+	local IDLE_WAIT = 0.1 -- ตอนไม่มีจุดเข้าเงื่อนไข เช็กทุกกี่วิ (มากขึ้น = เบาเครื่องขึ้น)
+
+	task.spawn(function()
+		local target -- จุดที่อยู่ใกล้และเหลือไม่เกิน 2 วิ
+		while espGui.Parent do
+			local char = lp.Character
+			local root = char and char:FindFirstChild("HumanoidRootPart")
+			if not (root and (enabled or scooping)) or dialOpen() then
+				target = nil
+			else
+				local from = root.Position
+				if not (target and shouldSpam(target, from)) then
+					target = nil
+					for _, spot in pairs(spots) do
+						if shouldSpam(spot, from) then
+							target = spot
+							break
+						end
+					end
+				end
+			end
+
+			if target then
+				-- ถ้าลูปเดิมกำลังกดอยู่แล้ว ไม่ต้องกดซ้อน
+				if not UIS:GetFocusedTextBox()
+					and not ((enabled and ready(wirePrompts)) or (scooping and ready(cementPrompts))) then
+					for _ = 1, E_PER_TICK do tapE() end
+				end
+				task.wait() -- ลูปทุกเฟรมเฉพาะตอนนี้
+			else
+				task.wait(IDLE_WAIT)
+			end
+		end
+	end)
 
 	for _, o in ipairs(workspace:GetDescendants()) do add(o) end
 	table.insert(conns, workspace.DescendantAdded:Connect(add))
