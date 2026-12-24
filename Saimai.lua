@@ -1144,7 +1144,20 @@ do
 		personal()
 	end)
 	personal()
-	table.insert(conns, klToggle.MouseButton1Click:Connect(function() keyList.Visible = not keyList.Visible; personal() end))
+	local function flipKeyList() -- เปิด/ปิดกล่อง Keybinds
+		if ONLY_JOIN then return end -- แมพนี้ไม่แสดง Keybinds
+		keyList.Visible = not keyList.Visible
+		personal()
+	end
+	table.insert(conns, klToggle.MouseButton1Click:Connect(flipKeyList))
+
+	-- ปุ่มลัดเปิด/ปิดกล่อง Keybinds (ตั้งได้ที่ช่องท้ายแถว "Keybind list")
+	local klBind = {id = "keylist", name = "Keybind list", button = keyBox(right, 52), run = flipKeyList}
+	table.insert(binds, klBind)
+	table.insert(conns, klBind.button.MouseButton1Click:Connect(function()
+		waiting = klBind
+		klBind.button.Text = "?"
+	end))
 	button(right, 106, "Unload (End)", unload)
 
 	-- ===== อ่านจำนวนตำรวจจากการ์ด "ตำรวจ" ใน SAIMAI MENU (แมพ 92008398898600) =====
@@ -1185,7 +1198,7 @@ do
 	end
 
 	showBinds = function()
-		local active = {space = enabled, scoop = scooping, join = joining, esp = esp.on, menu = panel.Visible}
+		local active = {space = enabled, scoop = scooping, join = joining, esp = esp.on, menu = panel.Visible, keylist = keyList.Visible}
 		local lines = {"Keybinds"}
 		for _, b in ipairs(binds) do
 			local key = keys[b.id]
