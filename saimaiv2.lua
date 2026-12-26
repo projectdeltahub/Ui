@@ -63,7 +63,11 @@ local autoRefresh = ONLY_JOIN -- มีเฉพาะแมพลงเซิ�
 local mainTab = UI:Tab("MAIN")
 local espTab = not ONLY_JOIN and UI:Tab("ESP") or nil
 local tpTab = not ONLY_JOIN and UI:Tab("TP") or nil
-local cfgTab = UI:Tab("CONFIG")
+-- แมพลงเซิฟ: ใช้ตัวหลอก ไม่สร้างแท็บ/วิดเจ็ตจริง (โค้ดโหลดคอนฟิกยังทำงานเหมือนเดิม)
+local function noUI()
+	return setmetatable({}, {__index = function() return function() return noUI() end end})
+end
+local cfgTab = ONLY_JOIN and noUI() or UI:Tab("CONFIG")
 
 -- แท็บ MAIN: ส่วน Auto จก (ซ่อนบนแมพลงเซิฟ)
 local wireToggle, scoopToggle
@@ -909,6 +913,7 @@ end
 env.SaimaiKeys = {} -- เริ่มใหม่ทุกครั้งที่รัน (ปุ่มใน auto load ยังโหลดตามปกติ)
 local keys = env.SaimaiKeys
 local bindApis = {} -- Keybind widget ของแต่ละฟังก์ชัน (ใช้ sync ตอนโหลดคอนฟิก)
+local loadingKeys, lastBound = false, 0 -- กำลังโหลดปุ่มจากคอนฟิก / เวลาตั้งปุ่มล่าสุด
 local binds = {
         {id = "join", name = "Auto join", run = flipJoin},
         {id = "esp", name = "ESP", run = esp.flip},
@@ -1967,7 +1972,14 @@ local reserved = {[Enum.KeyCode.End] = true,
 table.insert(conns, UIS.InputBegan:Connect(function(input)
         if UIS:GetFocusedTextBox() then return end -- กำลังพิมพ์แชทอยู่
         if input.UserInputType ~= Enum.UserInputType.Keyboard then return end
-        if input.KeyCode == Enum.KeyCode.End then unload() end
+        if input.KeyCode == Enum.KeyCode.End then unload() return end
+        local code = input.KeyCode
+        task.defer(function() -- รอให้ Changed ของช่องตั้งปุ่มทำงานก่อน กันตั้งปุ่มแล้วสลับฟังก์ชันทันที
+        	if not running or os.clock() - lastBound < 0.25 then return end
+        	for _, b in ipairs(binds) do
+        		if keys[b.id] == code and b.run then b.run() break end
+        	end
+        end)
 end))
 
 -- ===== เช็กตำรวจ + Auto กินอาหาร =====
@@ -2139,7 +2151,7 @@ do
         end)
 
         -- ===== ปุ่มลัดแต่ละฟังก์ชัน: กดช่องขวาเพื่อจับปุ่มใหม่, Backspace = ล้าง =====
-        local keybindSec = UI:Tab("KEYBINDS"):Section("KEYBINDS - ปุ่มลัด (กดช่องขวาเพื่อตั้ง)")
+        local keybindSec = (ONLY_JOIN and noUI() or UI:Tab("KEYBINDS")):Section("KEYBINDS - ปุ่มลัด (กดช่องขวาเพื่อตั้ง)")
         for _, b in ipairs(binds) do
                 local hideBind = (NO_JOIN and b.id == "join")
                         or (ONLY_JOIN and b.id == "esp")
@@ -2148,6 +2160,8 @@ do
                                 Name = b.name,
                                 Default = keys[b.id] or Enum.KeyCode.Unknown,
                                 Changed = function(newKey)
+                                	if loadingKeys then return end -- ค่าที่สคริปต์เซ็ตเองตอนโหลด ไม่นับ
+                                	if newKey == Enum.KeyCode.Unknown then keys[b.id] = nil return end
                                         if reserved[newKey] then -- End/Space/E สงวนไว้
                                                 pcall(function() bindApis[b.id]:Set(keys[b.id] or Enum.KeyCode.Unknown) end)
                                                 UI:Notify({Title = "KEYBIND", Text = "ปุ่ม " .. newKey.Name .. " สงวนไว้ ใช้ปุ่มอื่น", Duration = 3})
@@ -2165,11 +2179,10 @@ do
                                                 end
                                         end
                                         keys[b.id] = newKey
+                                        lastBound = os.clock()
                                         UI:Notify({Title = "KEYBIND", Text = b.name .. " → " .. newKey.Name, Duration = 2})
                                 end,
-                                Callback = function()
-                                        if b.run then b.run() end
-                                end,
+                                Callback = function() end, -- จับการกดเองใน UIS.InputBegan (กันทำงานซ้อน 2 รอบ)
                         })
                 end
         end
@@ -2190,6 +2203,19 @@ do
         end
         function loadConfig(name)
                 local d = Http:JSONDecode(readfile((path(CFG, name))))
+                -- โหลดปุ่มลัดก่อนอย่างอื่น ถ้าค่าอื่น error ปุ่มจะยังมา
+                table.clear(keys)
+                for id, n in pairs(d.keys or {}) do
+                	pcall(function()
+                		if n ~= "Unknown" then keys[id] = Enum.KeyCode[n] end
+                	end)
+                end
+                loadingKeys = true
+                for id, api in pairs(bindApis) do -- เซ็ตช่องปุ่มลัดบน UI ให้ตรงกับที่โหลด
+                	local ok, err = pcall(function() api:Set(keys[id] or Enum.KeyCode.Unknown, true) end)
+                	if not ok then warn("[Saimai] ตั้งปุ่ม " .. id .. ":", err) end
+                end
+                loadingKeys = false
                 table.clear(rooms)
                 for _, n in ipairs(d.rooms or {d.room}) do rooms[n] = true end
                 autoPolice = not NO_JOIN and d.police ~= false
@@ -2218,11 +2244,6 @@ do
                         extra.apply(d.extra.rejoin == true, d.extra.eat == true, d.extra.eatAt)
                         if extra.setAutoTp then extra.setAutoTp(d.extra.autotp == true) end
                 end
-                table.clear(keys)
-                for id, n in pairs(d.keys or {}) do keys[id] = Enum.KeyCode[n] end
-                for id, api in pairs(bindApis) do -- เซ็ตปุ่มลัดบน UI ให้ตรงกับที่โหลด
-                        pcall(function() api:Set(keys[id] or Enum.KeyCode.Unknown) end)
-                end
                 showJoin()
         end
 
@@ -2244,13 +2265,14 @@ do
         end)
 
         pcall(function() refreshCfg() end)
-        pcall(function()
+        local okAuto, errAuto = pcall(function()
                 local name = autoName()
                 if name then
                         loadConfig(name)
                         refreshCfg(name)
                 end
         end)
+        if not okAuto then warn("[Saimai] auto load:", errAuto) end
 
         -- ===== อ่านจำนวนตำรวจจากการ์ด "ตำรวจ" ใน SAIMAI MENU (แมพ 92008398898600) =====
         local policeValue, lastSearch = nil, 0 -- ป้ายตัวเลขของการ์ดตำรวจ
@@ -2461,7 +2483,7 @@ do
 end
 
 -- แท็บ SETTINGS ของ Prism: ธีม/ขนาดจอ/ปุ่มเปิด-ปิดเมนู/ทำลายสคริปต์
-UI:AddSettingsTab()
+if not ONLY_JOIN then UI:AddSettingsTab() end
 
 -- เปิดหน้าต่าง UI ครั้งแรก (กด RightControl เพื่อเปิด/ปิด เปลี่ยนปุ่มได้ในแท็บ SETTINGS)
 UI:Toggle(true)
